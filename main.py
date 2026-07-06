@@ -1,5 +1,6 @@
 def main():
     some: list[str] = ["some"]
+    print(some)
     print("Hello from migracion-rpa-cuentas-transitorias!")
 
 
