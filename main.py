@@ -1,7 +1,5 @@
 def main():
-    some: list[str] = ["some"]
-    print(some)
-    print("Hello from migracion-rpa-cuentas-transitorias!")
+    print("In this section there will be code")
 
 
 if __name__ == "__main__":
