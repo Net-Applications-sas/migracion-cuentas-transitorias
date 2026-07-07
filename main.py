@@ -1,46 +1,50 @@
-"""Entry point. Equivalent to the AA 'Main Task'.
+"""Este archivo contiene el punto de entrada de cada tarea y actividad
+se desarrolla con el fin de poder orquestar las actividades de cada una
+de las historias de usuario
 
-Responsibilities ONLY:
- - load configuration
- - set up logging
- - wire dependencies (manual, no DI framework needed at this size)
- - select and run the requested workflow
- - handle top-level errors and exit codes
-
-If you find business logic creeping in here, it belongs in a workflow
-or in domain/ instead.
+Este punto de entrada tiene unicamente las siguientes responsabilidades
+- Cardar la configuración
+- Configurar el sistema de logging
+- Garantizar las dependencias necesarias para la ejecución
+- Manejo de errores durante toda la aplicación
+- Notificaciones de error, información y finalización de proceso
 """
-
-from __future__ import annotations
 
 import logging
 import sys
 
-from rpa_core.adapters.sap_gui import SapGuiAdapter
-from rpa_core.config import load_settings
-from rpa_core.logging_config import setup_logging
-
-from domain.workflows.example_workflow import ExampleWorkflow
+from application.functions.config_params import ParamsDatabase
+from application.user_stories.US00_despliegue_ambiente import DespligueAmbiente
+from domain.config import Settings
+from infrastructure.sqlserver import SQLServer
 
 logger = logging.getLogger(__name__)
 
 
-def main() -> int:
-    settings = load_settings()
-    setup_logging(settings.log_dir, settings.log_level)
+def main() -> None:
+    settings = Settings()  # type: ignore - configuraciones de entorno
+    config_loader = ParamsDatabase(settings=settings)
+    database = SQLServer(db_config=settings.database)
+    # Inicia el proceso haciendo actividades de punto de entrada
+    # 1. Cargar configuración de .env y de tabla de base de datos
+    # 2. Escribe los logs
+    # 3. Realiza las notificaciones de inicio
+    us00 = DespligueAmbiente(config_loader=config_loader, database=database)
+    config = us00.desplegar()
+    # setup_logging(settings.log_dir, settings.log_level)
 
-    sap = SapGuiAdapter(settings.sap)
+    # sap = SapGuiAdapter(settings.sap)
 
-    try:
-        sap.connect()
-        workflow = ExampleWorkflow(sap=sap, settings=settings)
-        workflow.run()
-        return 0
-    except Exception:
-        logger.exception("Workflow failed")
-        return 1
-    finally:
-        sap.close()
+    # try:
+    #     sap.connect()
+    #     workflow = ExampleWorkflow(sap=sap, settings=settings)
+    #     workflow.run()
+    #     return 0
+    # except Exception:
+    #     logger.exception("Workflow failed")
+    #     return 1
+    # finally:
+    #     sap.close()
 
 
 if __name__ == "__main__":
