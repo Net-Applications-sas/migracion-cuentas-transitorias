@@ -3,7 +3,7 @@ from pathlib import Path
 
 from app.application.functions.config_params import ParamsDatabase
 from app.domain.ports.database import PDataBase
-from app.lib.logging_config import LoggerType, setup_logging
+from app.lib.logging_config import setup_logging
 
 logger = logging.getLogger(__name__)
 
@@ -23,7 +23,7 @@ class DespligueAmbiente:
 
         log_folder = f"{config['FolderLogsBase']}/{config['LogsAuditoria']}"
         logger.info("Configurando logging en: %s", log_folder)
-        self.__setup_logging(log_folder, config["NivelDeLog"])
+        self.__setup_logging(config=config)
         logger.info(config["InicioEjecucionMensaje"])
 
         self.__folders(config=config)
@@ -50,9 +50,11 @@ class DespligueAmbiente:
             else:
                 logger.debug("La carpeta ya existe: %s", path)
 
-    def __setup_logging(self, log_folder: str, log_level: LoggerType) -> None:
+    def __setup_logging(self, config: dict) -> None:
         # Configura el sistema de logging para el proceso
-        setup_logging(log_dir=Path(log_folder), level=log_level)
+        auditoria = Path(config["FolderLogsBase"]) / config["LogsAuditoria"]
+        screenshot = Path(config["FolderLogsBase"]) / config["Screenshots"]
+        setup_logging(auditoria, screenshot, level=config["NivelDeLog"])
 
 
 # El siguiente código es usado para realizar ejecuciones en el mismo archivo
