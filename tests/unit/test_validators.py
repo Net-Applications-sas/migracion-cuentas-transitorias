@@ -1,4 +1,4 @@
-from domain.validators import is_valid_customer_number
+from app.domain.validators import is_valid_customer_number
 
 
 def test_valid_customer_number():
