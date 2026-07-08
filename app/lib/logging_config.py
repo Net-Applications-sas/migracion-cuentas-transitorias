@@ -11,6 +11,8 @@ import pyautogui
 
 LoggerType = Literal["DEBUG", "INFO", "WARNING", "ERROR"]
 
+logger = logging.getLogger(__name__)
+
 
 def setup_logging(
     auditoria: Path, screenshots: Path, level: LoggerType = "DEBUG"
@@ -40,9 +42,11 @@ def setup_logging(
 
     # Inyecta los handles en el logger raíz
     root = logging.getLogger()
+    root.handlers.clear()
     root.setLevel(level)
     root.addHandler(file_handler)
     root.addHandler(console_handler)
+    logger.info("Logging configurado con nivel %s", level)
 
 
 class LoggingError(logging.Logger):

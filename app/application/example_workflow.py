@@ -35,10 +35,13 @@ class ExampleWorkflow:
 
     def run(self, customer_number: str = "0000004711") -> None:
         if not is_valid_customer_number(customer_number):
+            logger.error("Número de cliente inválido: %s", customer_number)
             raise WorkflowError(f"Invalid customer number: {customer_number}")
 
         logger.info("Starting ExampleWorkflow for customer %s", customer_number)
+        logger.debug("Abriendo transacción %s", self.TCODE)
         self._sap.open_transaction(self.TCODE)
+        logger.debug("Asignando número de cliente %s en el campo %s", customer_number, self.CUSTOMER_FIELD)
         self._sap.set_field(self.CUSTOMER_FIELD, customer_number)
         self._sap.press_button("wnd[0]/tbar[1]/btn[0]")  # Enter/execute
 

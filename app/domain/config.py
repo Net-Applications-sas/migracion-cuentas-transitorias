@@ -1,12 +1,22 @@
+from dataclasses import dataclass
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.domain.entities.database import DatabaseModel
+
+
+@dataclass(frozen=True, slots=True)
+class LoggingDataClass:
+    root_folder: str
+    msg_inicio: str
+    msg_final: str
 
 
 class Settings(BaseSettings):
     # Tambien se pueden disponer configurandolas manulamente
     # Disponer las variables de configuración desde el archivo de entorno
     database: DatabaseModel
+    logs: LoggingDataClass
 
     # Carga las configuraciones que trae desde el archivo de entorno
     # Tiene que estar dispuesto en variables y tipo de variables para que hagan match

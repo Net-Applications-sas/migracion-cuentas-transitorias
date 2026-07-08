@@ -3,7 +3,6 @@ from pathlib import Path
 
 from app.application.functions.config_params import ParamsDatabase
 from app.domain.ports.database import PDataBase
-from app.lib.logging_config import setup_logging
 
 logger = logging.getLogger(__name__)
 
@@ -21,11 +20,6 @@ class DespligueAmbiente:
         logger.info("Configuración cargada correctamente desde la base de datos")
         logger.debug("Parámetros obtenidos: %s", list(config.keys()))
 
-        log_folder = f"{config['FolderLogsBase']}/{config['LogsAuditoria']}"
-        logger.info("Configurando logging en: %s", log_folder)
-        self.__setup_logging(config=config)
-        logger.info(config["InicioEjecucionMensaje"])
-
         self.__folders(config=config)
 
         logger.info("Despliegue de US00 finalizado correctamente")
@@ -36,12 +30,8 @@ class DespligueAmbiente:
         # Carpetas locales de ejecución
         root = config["FolderLocal"]
         temp = f"{root}\\{config['RutaTemporales']}"
-        # Carpetas de logs para la auditoria
-        logs = config["FolderLogsBase"]
-        screenshots = f"{logs}\\{config['Screenshots']}"
-        auditoria = f"{logs}\\{config['LogsAuditoria']}"
 
-        carpetas_a_crear: tuple = (temp, logs, screenshots, auditoria)
+        carpetas_a_crear: tuple = (temp,)
 
         for carpeta in carpetas_a_crear:
             if not (path := (Path(carpeta)).exists):
@@ -49,12 +39,6 @@ class DespligueAmbiente:
                 logger.info("Carpeta creada correctamente: %s", path)
             else:
                 logger.debug("La carpeta ya existe: %s", path)
-
-    def __setup_logging(self, config: dict) -> None:
-        # Configura el sistema de logging para el proceso
-        auditoria = Path(config["FolderLogsBase"]) / config["LogsAuditoria"]
-        screenshot = Path(config["FolderLogsBase"]) / config["Screenshots"]
-        setup_logging(auditoria, screenshot, level=config["NivelDeLog"])
 
 
 # El siguiente código es usado para realizar ejecuciones en el mismo archivo
