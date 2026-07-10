@@ -4,7 +4,10 @@ Distinguishing infrastructure failures (SAP connection/element issues)
 from business-rule failures (WorkflowError) lets main.py decide how to
 react: retry, alert, or just log and move to the next queue item.
 """
-from __future__ import annotations
+
+
+class EWSEmailSenderError(Exception):
+    """Error al enviar un correo mediante EWS."""
 
 
 class RpaError(Exception):
@@ -13,6 +16,10 @@ class RpaError(Exception):
 
 class SapConnectionError(RpaError):
     """SAP Logon session could not be attached to or was lost."""
+
+
+class EmailSenderError(RpaError):
+    """Error while send an message using email sender"""
 
 
 class SapElementNotFoundError(RpaError):

@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.adapters.email.ews_service import EmailSenderSettings
 from app.domain.entities.database import DatabaseModel
 
 
@@ -17,6 +18,7 @@ class Settings(BaseSettings):
     # Disponer las variables de configuración desde el archivo de entorno
     database: DatabaseModel
     logs: LoggingDataClass
+    ews: EmailSenderSettings
 
     # Carga las configuraciones que trae desde el archivo de entorno
     # Tiene que estar dispuesto en variables y tipo de variables para que hagan match

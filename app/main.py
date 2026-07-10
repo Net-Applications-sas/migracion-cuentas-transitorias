@@ -16,9 +16,11 @@ from pathlib import Path
 
 from application.user_stories.us00_despliegue_ambiente import DespligueAmbiente
 
-from app.adapters.sqlserver import SQLServer
+from app.adapters.database.sqlserver import SQLServer
+from app.adapters.email.ews_service import EmailSenderSettings, EWSEmailSender
 from app.application.functions.config_params import ParamsDatabase
 from app.domain.config import Settings
+from app.domain.entities.notificacion import Email
 from app.lib.logging_config import setup_logging
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,34 @@ def main() -> None:
     config = DespligueAmbiente(
         config_loader=config_loader, database=database
     ).desplegar()
+
+    # Realiza primera notificación del proceso
+    config_ews = EmailSenderSettings(
+        client_id=settings.ews.client_id,
+        tenant_id=settings.ews.tenant_id,
+        username=settings.ews.username,
+        secret=settings.ews.secret,
+        server=settings.ews.server,
+    )
+    ews_sender = EWSEmailSender(settings=config_ews)
+    notificacion_inicio = Email(
+        subject="Test Inicio RPA Cuenta Transitoria",
+        body="""Lorem Ipsum es simplemente el texto de relleno de las imprentas y archivos de 
+            texto. Lorem Ipsum ha sido el texto de relleno estándar de las industrias desde 
+            el año 1500, cuando un impresor (N. del T. persona que se dedica a la imprenta) 
+            desconocido usó una galería de textos y los mezcló de tal manera que logró hacer 
+            un libro de textos especimen. No sólo sobrevivió 500 años, sino que tambien ingresó 
+            como texto de relleno en documentos electrónicos, quedando esencialmente igual al
+            original. Fue popularizado en los 60s con la creación de las hojas "Letraset", las
+            cuales contenian pasajes de Lorem Ipsum, y más recientemente con software de autoedición,
+            como por ejemplo Aldus PageMaker, el cual incluye versiones de Lorem Ipsum.""",
+        to=["andres.silva@netapplications.com.co"],
+        cc=["andres.silva@netapplications.com.co"],
+    )
+    try:
+        ews_sender.send(email=notificacion_inicio)
+    except Exception as e:
+        logger.error(f"Error enviando notificación inicial: {e}")
 
     #! Registrar log de finalización
     logger.info(settings.logs.msg_final)
