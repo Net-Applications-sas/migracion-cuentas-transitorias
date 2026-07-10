@@ -34,3 +34,7 @@ class SapElementNotFoundError(RpaError):
 class WorkflowError(RpaError):
     """A business-rule failure inside a workflow (an expected/handled failure,
     as opposed to a bug or an infrastructure outage)."""
+
+
+class NotImplementError(RpaError):
+    """Error de no implementación de algún contrato necesario para la ejecución"""

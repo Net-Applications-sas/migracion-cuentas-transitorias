@@ -3,14 +3,18 @@ from pathlib import Path
 
 from app.application.functions.config_params import ParamsDatabase
 from app.domain.ports.database import PDataBase
+from app.domain.ports.user_stories.us_basics import UserStory
 
 logger = logging.getLogger(__name__)
 
 
-class DespligueAmbiente:
+class DespligueAmbiente(UserStory):
     def __init__(self, config_loader: ParamsDatabase, database: PDataBase) -> None:
         self.config = config_loader
         self.database = database
+
+    def ejecutar(self) -> None:
+        return super().ejecutar()
 
     def desplegar(self) -> dict:
         logger.info("Iniciando despliegue de US00")
