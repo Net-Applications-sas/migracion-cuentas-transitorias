@@ -43,7 +43,7 @@ class DespligueAmbiente:
 
 # El siguiente código es usado para realizar ejecuciones en el mismo archivo
 if __name__ == "__main__":
-    from app.adapters.sqlserver import SQLServer
+    from app.adapters.database.sqlserver import SQLServer
     from app.domain.config import Settings
 
     settings = Settings()  # type: ignore - configuraciones de entorno
