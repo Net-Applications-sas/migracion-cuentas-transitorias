@@ -23,13 +23,13 @@ from app.domain.config import Settings
 from app.domain.entities.notificacion import Email
 from app.lib.logging_config import setup_logging
 
-logger = logging.getLogger(__name__)
-
 
 def main() -> None:
     settings = Settings()  # type: ignore - configuraciones de entorno desde raíz
     log_root = Path(settings.logs.root_folder)
     setup_logging(log_root / "logs_auditoria", log_root / "screenshots", level="DEBUG")
+    # Obtener el logger después de realizar la configuración
+    logger = logging.getLogger(__name__)
 
     #! Registrar log de inicio
     logger.info(settings.logs.msg_inicio)
@@ -70,7 +70,7 @@ def main() -> None:
     try:
         ews_sender.send(email=notificacion_inicio)
     except Exception as e:
-        logger.error(f"Error enviando notificación inicial: {e}")
+        img = logger.error(f"Error enviando notificación inicial: {e}")
 
     #! Registrar log de finalización
     logger.info(settings.logs.msg_final)
