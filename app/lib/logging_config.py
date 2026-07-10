@@ -154,6 +154,7 @@ if __name__ == "__main__":
     root_logger = logging.getLogger()
 
     setup_logging(auditoria=audi, screenshots=screen)
-    test_logger = logging.getLogger(__name__)
+    # Crea un logger diferente después de configurarlo
+    test_logger = logging.getLogger("__name__")
     test_logger.info("Prueba de logging_config ejecutada correctamente")
     img = test_logger.error("Error")
