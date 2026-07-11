@@ -1,7 +1,10 @@
-"""Realizar la consulta a la tabla parametros para realizar la configuración de
-la aplicación, se realiza la consulta a la tabla"""
+"""Carga la configuración de la aplicación consultando la tabla
+`parametros` en la base de datos, y convierte cada valor al tipo de
+dato Python correspondiente (STRING, INT, BOOLEAN, LIST)."""
 
 import logging
+from dataclasses import dataclass
+from enum import StrEnum
 
 from app.domain.config import Settings
 from app.domain.ports.database import PDataBase
@@ -9,77 +12,129 @@ from app.domain.ports.database import PDataBase
 logger = logging.getLogger(__name__)
 
 
-class ParamsDatabase:
-    def __init__(self, settings: Settings) -> None:
-        self.settings = settings  # type: ignore
+class TipoDato(StrEnum):
+    """Tipos de dato soportados en la tabla `parametros`."""
 
-    def get_database_config(self, database: PDataBase) -> dict:
-        # Actualmente SQLServer es el motor de base de datos utilizado
-        db = self.settings.database
+    STRING = "STRING"
+    INT = "INT"
+    BOOLEAN = "BOOLEAN"
+    LIST = "LIST"
+
+
+@dataclass(frozen=True)
+class ParametroRow:
+    """Representa una fila cruda de la tabla `parametros`."""
+
+    nombre: str
+    valor: str
+    tipo_dato: str
+
+
+class ValidadorParametro:
+    """Convierte el valor crudo (texto) de un parámetro al tipo Python
+    correspondiente, según su `tipo_dato` registrado en base de datos.
+    """
+
+    _VALORES_VERDADEROS = {"true", "1", "si", "sí", "yes"}
+    _VALORES_FALSOS = {"false", "0", "no"}
+
+    @classmethod
+    def validar(cls, tipo_dato: str, valor: str) -> str | int | bool | list[str]:
+        try:
+            tipo = TipoDato(tipo_dato.upper())
+        except ValueError:
+            logger.warning(
+                "Tipo de dato desconocido '%s', se trata como STRING", tipo_dato
+            )
+            return cls._validar_string(valor)
+
+        match tipo:
+            case TipoDato.STRING:
+                return cls._validar_string(valor)
+            case TipoDato.INT:
+                return cls._validar_int(valor)
+            case TipoDato.BOOLEAN:
+                return cls._validar_boolean(valor)
+            case TipoDato.LIST:
+                return cls._validar_list(valor)
+
+    @staticmethod
+    def _validar_string(valor: str) -> str:
+        return str(valor)
+
+    @staticmethod
+    def _validar_int(valor: str) -> int | str:
+        try:
+            return int(valor)
+        except (TypeError, ValueError):
+            logger.warning(
+                "Valor '%s' no es un entero válido, se conserva como texto", valor
+            )
+            return str(valor)
+
+    @classmethod
+    def _validar_boolean(cls, valor: str) -> bool | str:
+        valor_normalizado = str(valor).strip().lower()
+
+        if valor_normalizado in cls._VALORES_VERDADEROS:
+            return True
+        if valor_normalizado in cls._VALORES_FALSOS:
+            return False
+
+        logger.warning(
+            "Valor '%s' no es un booleano reconocido, se conserva como texto", valor
+        )
+        return str(valor)
+
+    @staticmethod
+    def _validar_list(valor: str) -> list[str] | str:
+        try:
+            return [item.strip() for item in str(valor).split("|")]
+        except AttributeError:
+            logger.warning(
+                "Valor '%s' no se pudo interpretar como lista, se conserva como texto",
+                valor,
+            )
+            return str(valor)
+
+
+class ParamsDatabase:
+    """Carga los parámetros de configuración almacenados en la tabla
+    `parametros` de la base de datos y los expone como un diccionario
+    con los tipos Python ya convertidos.
+    """
+
+    def __init__(self, settings: Settings) -> None:
+        self._settings = settings
+
+    def get_database_config(
+        self, database: PDataBase
+    ) -> dict[str, str | int | bool | list[str]]:
+        db = self._settings.database
         query = f"SELECT nombre, valor, tipo_dato FROM {db.schemaa}.parametros"
+
         logger.info("Consultando parámetros desde el esquema %s", db.schemaa)
         rows = database.select(query=query, cursor=database.connect())
 
-        if rows is None:
-            logger.error("No se encontraron parámetros de configuración en la base de datos")
+        if not rows:
+            logger.error("No se encontraron parámetros de configuración en la db")
             raise ValueError(
                 "No se encontraron parámetros de configuración en la base de datos."
             )
 
-        # Aplicar patrón match para realizar casting dependiendo del tipo de dato
-        # indice 0: nombre variable
-        # indice 1: valor variable
-        # indice 2: tipo dato de variable
-        config: dict = {}
-        for row in rows:
-            if not row[0] or not row[0].strip():
+        config: dict[str, str | int | bool | list[str]] = {}
+        for raw_row in rows:
+            fila = ParametroRow(
+                nombre=raw_row[0], valor=raw_row[1], tipo_dato=raw_row[2]
+            )
+
+            if not fila.nombre or not fila.nombre.strip():
                 logger.debug("Se omite un parámetro sin nombre")
                 continue
 
-            config[row[0]] = ValidadorParametro.validar(tipo_dato=row[2], valor=row[1])
+            config[fila.nombre] = ValidadorParametro.validar(
+                tipo_dato=fila.tipo_dato, valor=fila.valor
+            )
 
         logger.info("Se cargaron %s parámetros de configuración", len(config))
         return config
-
-
-def validar_string(valor: str) -> str:
-    valor = str(valor)
-    return valor
-
-
-def validar_int(valor: str) -> int | str:
-    try:
-        result = int(valor)
-        return result
-    except Exception:
-        return str(valor)
-
-
-def validar_boolean(valor: str) -> int | str:
-    try:
-        result = bool(valor)
-        return result
-    except Exception:
-        return str(valor)
-
-
-def validar_list(valor: str) -> list[str] | str:
-    try:
-        result = valor.split("|")
-        return result
-    except Exception:
-        return str(valor)
-
-
-class ValidadorParametro:
-    VALIDADORES = {
-        "STRING": validar_string,
-        "INT": validar_int,
-        "BOOLEAN": validar_boolean,
-        "LIST": validar_list,
-    }
-
-    @classmethod
-    def validar(cls, tipo_dato: str, valor: str):
-        validador = cls.VALIDADORES.get(tipo_dato, "STRING")
-        return validador(valor)
