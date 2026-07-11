@@ -4,7 +4,7 @@ from pathlib import Path
 from app.adapters.database.sqlserver import SQLServer
 from app.adapters.email.ews_service import EmailSenderSettings, EWSEmailSender
 from app.application.contex import AppContext
-from app.application.functions.config_params import ParamsDatabase
+from app.application.functions.config_params import ConexionDatabase
 from app.application.notifications.notification_service import NotificationService
 from app.domain.config import Settings
 from app.lib.logging_config import setup_logging
@@ -31,14 +31,17 @@ def bootstrap() -> AppContext:
         secret=settings.ews.secret,
         server=settings.ews.server,
     )
-    notifier = NotificationService(
-        sender=EWSEmailSender(settings=ews_settings),
-    )
 
-    params_db = ParamsDatabase(settings=settings)
-    config = params_db.get_database_config(database)
+    conexion_db = ConexionDatabase(settings=settings, database=database)
+    config = conexion_db.get_database_config()
     logger.info("Configuración cargada correctamente desde la base de datos")
     logger.debug("Cantidad de parámetros obtenidos: %s", len(list(config.keys())))
+
+    notifier = NotificationService(
+        sender=EWSEmailSender(settings=ews_settings),
+        config=config,
+        to=conexion_db.get_correos_notificacion(),
+    )
 
     return AppContext(
         settings=settings,

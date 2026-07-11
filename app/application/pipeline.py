@@ -1,6 +1,6 @@
 import logging
-from typing import Any
 
+from app.application.functions.config_params import DataBaseType
 from app.application.notifications.notification_service import NotificationService
 from app.domain.ports.user_stories.us_basics import UserStory
 
@@ -16,7 +16,7 @@ class Pipeline:
         self,
         user_stories: list[UserStory],
         notifier: NotificationService,
-        config: dict[str, Any],
+        config: DataBaseType,
     ) -> None:
         self.__config = config
         self.__user_stories = user_stories
@@ -24,9 +24,12 @@ class Pipeline:
 
     def run(self) -> int:
         self.__notifier.notificar(
-            # todo: obtener mensaje de inicio desde las configuraciones
-            subject="Inicio proceso RPA cuenta transitoria",
-            detalles="Proceso iniciado",
+            subject=str(self.__config["MensajeNotificacionInicio"]),
+            detalles=(
+                "El proceso RPA ha iniciado correctamente. "
+                "Durante la ejecución, se informará el estado del proceso, "
+                "incluyendo su finalización o cualquier error que pueda presentarse."
+            ),
             estado="pendiente",
         )
 
@@ -39,17 +42,24 @@ class Pipeline:
             except Exception as exc:
                 logger.exception("Fallo en la historia de usuario '%s'", us.nombre)
                 self.__notifier.notificar(
-                    subject=f"Error ejecutando '{us.nombre}'",
-                    detalles=str(exc),
+                    subject=str(self.__config["MensajeNotificacionError"]),
+                    detalles=(
+                        "El proceso RPA finalizó debido a un error durante la ejecución. "  # noqa: E501
+                        "Revise el detalle del error en el registro correspondiente e intente nuevamente si es necesario."  # noqa: E501
+                        f"Detalle del error: error en {us.nombre} - {str(exc)}"
+                    ),
                     estado="error",
                 )
                 exit_code = 1
                 break
 
         self.__notifier.notificar(
-            # todo: obtener mensaje de fin desde las configuraciones
-            subject="Inicio proceso RPA cuenta transitoria",
-            detalles="Proceso terminado correctamente",
+            subject=str(self.__config["MensajeNotificacionFin"]),
+            detalles=(
+                "El proceso RPA ha finalizado correctamente. "
+                "Todas las tareas programadas se completaron. "
+                "Por favor revise el historial de mensajes para los resultados. "
+            ),
             estado="completado",
         )
         return exit_code  # para informar al os el resultado final
