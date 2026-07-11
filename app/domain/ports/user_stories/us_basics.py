@@ -9,7 +9,9 @@ class UserStory(ABC):
     """
 
     # Nombre usado en los logs y las notificaciones de error
-    nombre: str
+    @property
+    def nombre(self) -> str:
+        return self.__class__.__name__
 
     @abstractmethod
     def ejecutar(self) -> None:
