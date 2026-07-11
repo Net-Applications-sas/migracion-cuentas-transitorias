@@ -1,33 +1,24 @@
 import logging
 from pathlib import Path
+from typing import Any
 
 from app.application.functions.config_params import ParamsDatabase
-from app.domain.ports.database import PDataBase
 from app.domain.ports.user_stories.us_basics import UserStory
 
 logger = logging.getLogger(__name__)
 
 
 class DespligueAmbiente(UserStory):
-    def __init__(self, config_loader: ParamsDatabase, database: PDataBase) -> None:
-        self.config = config_loader
-        self.database = database
+    def __init__(self, config: dict[str, Any]) -> None:
+        self.__config = config
 
     def ejecutar(self) -> None:
-        return super().ejecutar()
-
-    def desplegar(self) -> dict:
         logger.info("Iniciando despliegue de US00")
-        logger.debug("Solicitando configuración desde la base de datos")
 
-        config = self.config.get_database_config(self.database)
-        logger.info("Configuración cargada correctamente desde la base de datos")
-        logger.debug("Parámetros obtenidos: %s", list(config.keys()))
-
-        self.__folders(config=config)
+        # Desplegar configuración y dependencias basicas
+        self.__folders(config=self.__config)
 
         logger.info("Despliegue de US00 finalizado correctamente")
-        return config
 
     def __folders(self, config: dict) -> None:
         # Crear carpetas necesarias para la ejecución del proceso
@@ -38,7 +29,7 @@ class DespligueAmbiente(UserStory):
         carpetas_a_crear: tuple = (temp,)
 
         for carpeta in carpetas_a_crear:
-            if not (path := (Path(carpeta)).exists):
+            if not (path := Path(carpeta)).exists():
                 path.mkdir(parents=True, exist_ok=True)
                 logger.info("Carpeta creada correctamente: %s", path)
             else:
@@ -53,4 +44,3 @@ if __name__ == "__main__":
     settings = Settings()  # type: ignore - configuraciones de entorno
     config_loader = ParamsDatabase(settings=settings)
     database = SQLServer(db_config=settings.database)
-    DespligueAmbiente(config_loader=config_loader, database=database).desplegar()
