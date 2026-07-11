@@ -6,23 +6,29 @@ duplicar texto.
 """
 
 from datetime import datetime
+from pathlib import Path
 
 from jinja2 import Template
 
+BASE_DIR = Path(__file__).resolve().parent
+TEMPLATE_PATH = BASE_DIR / "template.html"
 
-def get_html(titulo: str, descripcion: str, estado: str) -> str:
+
+def get_html(
+    titulo: str, descripcion: str, estado: str, nombre: str, apodo: str
+) -> str:
     fecha = datetime.now().strftime("%d-%m-%Y %H:%M:%S")
 
-    with open("template.html", encoding="utf-8") as f:
+    with TEMPLATE_PATH.open(encoding="utf-8") as f:
         plantilla: Template = Template(f.read())
 
     # Reemplazar el contenido de la plantilla dinamicamente
     return plantilla.render(
         titulo=titulo,
         descripcion=descripcion,
-        proceso="CUENTAS TRANSITORIAS",  # todo: obtener nombre de configuraciones
+        proceso=nombre,
         estado=estado,
-        bot="TOR",  # todo: obtener nickname de configuraciones
+        bot=apodo,
         fecha_hora=fecha,
         anio=2026,
     )
