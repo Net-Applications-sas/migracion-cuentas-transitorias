@@ -36,16 +36,11 @@ def setup_logging(
 
     file_handler.setFormatter(fmt)
 
-    # Configura el console handler para escribir en la consola
-    console_handler = logging.StreamHandler()
-    console_handler.setFormatter(fmt)
-
     # Inyecta los handles en el logger raíz
     root = logging.getLogger()
     root.handlers.clear()
     root.setLevel(level)
     root.addHandler(file_handler)
-    root.addHandler(console_handler)
     logger.info("Logging configurado con nivel %s", level)
 
 
