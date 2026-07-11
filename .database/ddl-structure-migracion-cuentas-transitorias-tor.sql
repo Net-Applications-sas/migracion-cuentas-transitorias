@@ -18,6 +18,17 @@ CREATE TABLE RPA_QA.mig_cuentas_transitorias.parametros (
 	)
 );
 
+CREATE TABLE RPA_QA.mig_cuentas_transitorias.correos(
+    correo   NVARCHAR(254) NOT NULL,
+    negocio NVARCHAR(50) NOT NULL,
+    nombre   NVARCHAR(100) NOT NULL,
+    -- Agregar los contraints tabla correos
+    CONSTRAINT pk_correos PRIMARY KEY CLUSTERED (correo),
+    CONSTRAINT UQ_Correos_Negocio_DIV_Correo 
+    	UNIQUE (correo, nombre)
+);
+
+
 -- Aplicar las sentencias de selecting en la base de datos
 SELECT nombre, valor
 FROM mig_cuentas_transitorias.parametros ;
