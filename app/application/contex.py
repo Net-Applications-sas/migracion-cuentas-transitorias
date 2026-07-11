@@ -1,13 +1,15 @@
 from dataclasses import dataclass
+from typing import Any
 
-from app.adapters.database.sqlserver import SQLServer
 from app.application.notifications.notification_service import NotificationService
 from app.domain.config import Settings
+from app.domain.ports.database import PDataBase
 
 
 @dataclass(frozen=True)
 class AppContext:
     # Dependencias que cualquier historia de usuaio puede necesitar
     settings: Settings
-    database: SQLServer
+    database: PDataBase
     notifier: NotificationService
+    config: dict[str, Any]

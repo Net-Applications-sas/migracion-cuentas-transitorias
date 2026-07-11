@@ -1,4 +1,5 @@
 import logging
+from typing import Any
 
 from app.application.notifications.notification_service import NotificationService
 from app.domain.ports.user_stories.us_basics import UserStory
@@ -12,7 +13,10 @@ class Pipeline:
     """
 
     def __init__(
-        self, user_stories: list[UserStory], notifier: NotificationService, config: dict
+        self,
+        user_stories: list[UserStory],
+        notifier: NotificationService,
+        config: dict[str, Any],
     ) -> None:
         self.__config = config
         self.__user_stories = user_stories
@@ -23,7 +27,7 @@ class Pipeline:
             # todo: obtener mensaje de inicio desde las configuraciones
             subject="Inicio proceso RPA cuenta transitoria",
             detalles="Proceso iniciado",
-            estado="error",
+            estado="pendiente",
         )
 
         exit_code = 0
@@ -46,6 +50,6 @@ class Pipeline:
             # todo: obtener mensaje de fin desde las configuraciones
             subject="Inicio proceso RPA cuenta transitoria",
             detalles="Proceso terminado correctamente",
-            estado="error",
+            estado="completado",
         )
         return exit_code  # para informar al os el resultado final
