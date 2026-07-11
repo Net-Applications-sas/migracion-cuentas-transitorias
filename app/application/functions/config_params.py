@@ -10,6 +10,7 @@ from app.domain.config import Settings
 from app.domain.ports.database import PDataBase
 
 logger = logging.getLogger(__name__)
+DataBaseType = dict[str, str | int | bool | list[str]]
 
 
 class TipoDato(StrEnum):
@@ -98,31 +99,42 @@ class ValidadorParametro:
             return str(valor)
 
 
-class ParamsDatabase:
+class ConexionDatabase:
     """Carga los parámetros de configuración almacenados en la tabla
     `parametros` de la base de datos y los expone como un diccionario
     con los tipos Python ya convertidos.
     """
 
-    def __init__(self, settings: Settings) -> None:
-        self._settings = settings
+    def __init__(self, settings: Settings, database: PDataBase) -> None:
+        self.__db = settings.database
+        self.__database = database
 
-    def get_database_config(
-        self, database: PDataBase
-    ) -> dict[str, str | int | bool | list[str]]:
-        db = self._settings.database
-        query = f"SELECT nombre, valor, tipo_dato FROM {db.schemaa}.parametros"
+    def get_correos_notificacion(self) -> list[str]:
+        query = f"SELECT correo FROM {self.__db.schemaa}.correos"
+        logger.info("Consultando correos de destinatarios para notificación")
 
-        logger.info("Consultando parámetros desde el esquema %s", db.schemaa)
-        rows = database.select(query=query, cursor=database.connect())
+        rows = self.__database.select(query=query, cursor=self.__database.connect())
+        if not rows:
+            logger.exception("No se han encontrado correos validos para validación")
+            raise ValueError("Error en la obtención de correos para notificación")
+
+        correos = [str(row[0]).strip() for row in rows]
+        logger.info("Se encontraron %s correos para notificación", len(correos))
+        return correos
+
+    def get_database_config(self) -> DataBaseType:
+        query = f"SELECT nombre, valor, tipo_dato FROM {self.__db.schemaa}.parametros"
+
+        logger.info("Consultando parámetros desde el esquema %s", self.__db.schemaa)
+        rows = self.__database.select(query=query, cursor=self.__database.connect())
 
         if not rows:
-            logger.error("No se encontraron parámetros de configuración en la db")
+            logger.exception("No se encontraron parámetros de configuración en la db")
             raise ValueError(
                 "No se encontraron parámetros de configuración en la base de datos."
             )
 
-        config: dict[str, str | int | bool | list[str]] = {}
+        config: DataBaseType = {}
         for raw_row in rows:
             fila = ParametroRow(
                 nombre=raw_row[0], valor=raw_row[1], tipo_dato=raw_row[2]
