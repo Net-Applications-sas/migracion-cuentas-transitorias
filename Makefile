@@ -41,4 +41,3 @@ clean:
 # *Commands to work with development tools
 git-graph:
 	@git log --graph --oneline --decorate --all ${FLAGS}
-
