@@ -1,5 +1,5 @@
 ---
-name: arquitecto-rap-python
+name: arquitecto-rpa-python
 description: Especialista en desarrollo de proyectos Python siguiendo Arquitectura Hexagonal, principios SOLID y Clean Code.
 mode: primary
 ---
