@@ -1,0 +1,69 @@
+import logging
+
+from exchangelib import (
+    IMPERSONATION,
+    Account,
+    Configuration,
+    HTMLBody,
+    Message,
+    OAuth2Credentials,
+)
+from exchangelib.configuration import Version
+from exchangelib.errors import EWSError
+from exchangelib.version import EXCHANGE_2016
+
+from app.dominio.entidades.correo import ConfigRemitenteCorreo, Correo
+from app.dominio.puertos.correo import RemitenteCorreo
+from app.libreria.excepciones import ErrorRemitenteEWS
+
+logger = logging.getLogger(__name__)
+
+
+class RemitenteCorreoEWS(RemitenteCorreo):
+    def __init__(self, configuracion: ConfigRemitenteCorreo) -> None:
+        self._configuracion = configuracion
+        self._cuenta = self._construir_cuenta(configuracion)
+
+    @staticmethod
+    def _construir_credenciales(
+        configuracion: ConfigRemitenteCorreo,
+    ) -> OAuth2Credentials:
+        return OAuth2Credentials(
+            client_id=configuracion.id_cliente,
+            client_secret=configuracion.secreto,
+            tenant_id=configuracion.id_tenant,
+        )
+
+    @classmethod
+    def _construir_cuenta(cls, configuracion: ConfigRemitenteCorreo) -> Account:
+        config = Configuration(
+            server=configuracion.servidor,
+            credentials=cls._construir_credenciales(configuracion),
+            version=Version(EXCHANGE_2016),
+        )
+        return Account(
+            primary_smtp_address=configuracion.usuario,
+            config=config,
+            access_type=IMPERSONATION,
+        )
+
+    def enviar(self, correo: Correo) -> None:
+        mensaje = Message(
+            account=self._cuenta,
+            subject=correo.asunto,
+            body=HTMLBody(correo.cuerpo),
+            to_recipients=correo.para,
+            cc_recipients=correo.cc or [],
+        )
+
+        try:
+            mensaje.send()
+        except EWSError as exc:
+            logger.error(
+                "Fallo al enviar correo '%s' a %s: %s", correo.asunto, correo.para, exc
+            )
+            raise ErrorRemitenteEWS(
+                f"No se pudo enviar el correo '{correo.asunto}'"
+            ) from exc
+
+        logger.info("Correo '%s' enviado a %s", correo.asunto, correo.para)
