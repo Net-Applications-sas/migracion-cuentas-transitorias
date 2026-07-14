@@ -1,241 +1,236 @@
 # migracion-rpa-cuentas-transitorias
 
-RPA bot that automates SAP GUI to migrate transitory accounts (CO/ES locale). Built with Python 3.11.
+Bot RPA que automatiza SAP GUI para migrar cuentas transitorias (locale CO/ES).
+Construido con Python 3.11 y arquitectura hexagonal.
 
-## Quick commands
+## Comandos rápidos
 
 ```powershell
-uv run pytest                       # all tests
-uv run pytest tests/unit/           # unit tests only
-uv run pytest tests/unit/test_validators.py -k "test_valid_customer_number"
-uv run pytest tests/unit/test_config_params.py -k "test_run_validation_example_returns_expected_values"
-ruff check .                        # lint (E/W/F/UP/B/I selects)
-ruff check . --fix                  # auto-fix lint issues
-ruff format . --check               # format check (Black-like: 88 cols, double quotes)
-ruff format .                       # auto-format all files
-uv run python -m app.main           # run the bot
-uv add <package>                    # add production dependency
-uv add --dev <package>              # add dev dependency
+uv run pytest                       # todas las pruebas
+uv run pytest tests -v              # pruebas con detalle
+uv run pytest -k "test_int"         # filtrar por nombre
+ruff check .                        # lint (E/W/F/UP/B/I)
+ruff check . --fix                  # auto-fix lint
+ruff format .                       # formatear todos los archivos
+uv run python -m app.main           # ejecutar el bot
+uv add <paquete>                    # agregar dependencia producción
+uv add --dev <paquete>              # agregar dependencia dev
 ```
 
-Makefile commands (requires GitBash on Windows):
+Comandos Makefile (requiere GitBash en Windows):
 
 ```bash
-make help           # show available commands
-make test           # run all tests (uv run pytest tests -vv)
-make check          # run ruff linter
-make fix            # auto-fix ruff issues
-make clean          # remove __pycache__, .pytest_cache, .ruff_cache
-make git-graph      # show git log with graph
+make help           # mostrar comandos disponibles
+make test           # ejecutar pruebas (uv run pytest tests -vv)
+make check          # ejecutar linter ruff
+make fix            # auto-fix ruff
+make clean          # eliminar __pycache__, .pytest_cache, .ruff_cache
+make git-graph      # mostrar git log con gráfico
 ```
 
-## Architecture
+## Arquitectura
 
-### Hexagonal (Ports & Adapters)
+### Hexagonal (Puertos y Adaptadores)
 
 ```
-┌─────────────────────────────────────────────────────┐
-│  app/main.py  (entry point)                         │
-├─────────────────────────────────────────────────────┤
-│  app/application/  (orchestration)                  │
-│  ├── bootstrap.py        → DI container             │
-│  ├── contex.py           → AppContext dataclass     │
-│  ├── pipeline.py         → user story orchestrator  │
-│  ├── functions/          → helpers                  │
-│  │   └── config_params.py→ DB config loader + types │
-│  ├── notifications/      → email notification svc   │
-│  │   ├── messages.py     → Jinja2 template renderer │
-│  │   ├── template.html   → HTML email template      │
-│  │   └── notification_service.py                    │
-│  └── user_stories/       → concrete user stories    │
-│      └── us00_despliegue_ambiente.py                │
-├─────────────────────────────────────────────────────┤
-│  app/domain/  (pure business logic, zero I/O)       │
-│  ├── config.py            → Settings (pydantic)     │
-│  ├── validators.py        → pure functions          │
-│  ├── entities/            → domain models           │
-│  │   ├── database.py      → DatabaseModel           │
-│  │   ├── notificacion.py  → Email value object      │
-│  │   └── services/        → (reserved)              │
-│  └── ports/               → ABC interfaces          │
-│      ├── database.py      → PDataBase               │
-│      ├── notificacion.py  → EmailSender             │
-│      └── user_stories/                             │
-│          └── us_basics.py → UserStory               │
-├─────────────────────────────────────────────────────┤
-│  app/adapters/  (I/O implementations)               │
-│  ├── database/                                      │
-│  │   └── sqlserver.py     → PDataBase impl (pyodbc) │
-│  ├── email/                                         │
-│  │   └── ews_service.py   → EmailSender (exchangelib)│
-│  └── sap/                                           │
-│      └── sap_logon.py     → (empty — pending impl)  │
-├─────────────────────────────────────────────────────┤
-│  app/lib/  (cross-cutting)                          │
-│  ├── exceptions.py        → RpaError hierarchy      │
-│  ├── logging_config.py    → DailyFileHangler +      │
-│  │                           LoggingError Logger    │
-│  └── retry.py             → @retry decorator        │
-└─────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────┐
+│  app/main.py  (punto de entrada)                     │
+├──────────────────────────────────────────────────────┤
+│  app/aplicacion/  (orquestación)                     │
+│  ├── arranque.py        → contenedor DI              │
+│  ├── contexto.py        → ContextoApp dataclass       │
+│  ├── tuberia.py         → orquestador de historias    │
+│  ├── funciones/         → helpers                    │
+│  │   └── parametros_config.py → carga config BD      │
+│  ├── notificaciones/    → servicio de correo         │
+│  │   ├── mensajes.py    → renderizador Jinja2        │
+│  │   ├── plantilla.html → plantilla HTML email       │
+│  │   └── servicio_notificacion.py                    │
+│  └── historias_usuario/ → historias concretas        │
+│      └── us00_configuracion_entorno.py               │
+├──────────────────────────────────────────────────────┤
+│  app/dominio/  (lógica pura, cero I/O)               │
+│  ├── configuracion.py   → Settings (pydantic)        │
+│  ├── entidades/         → modelos del dominio        │
+│  │   ├── base_datos.py  → ModeloBaseDatos            │
+│  │   └── correo.py      → Correo + ConfigRemitente   │
+│  └── puertos/           → interfaces ABC             │
+│      ├── base_datos.py  → PuertoBaseDatos + Cursor   │
+│      ├── correo.py      → RemitenteCorreo            │
+│      └── historias_usuario/                          │
+│          └── us_base.py → HistoriaUsuario            │
+├──────────────────────────────────────────────────────┤
+│  app/infraestructura/  (implementaciones I/O)        │
+│  ├── base_datos/                                      │
+│  │   └── servidor_sql.py → PuertoBaseDatos (pyodbc)  │
+│  ├── correo/                                          │
+│  │   └── servicio_ews.py → RemitenteCorreo (EWS)     │
+│  └── sap/ (pendiente)                                 │
+├──────────────────────────────────────────────────────┤
+│  app/libreria/  (cross-cutting)                      │
+│  ├── excepciones.py        → jerarquía ErrorRpa      │
+│  ├── configuracion_logging.py → LoggerCaptura        │
+│  └── reintentos.py          → decorador @reintentar  │
+└──────────────────────────────────────────────────────┘
 ```
 
-### Layer responsibilities
+### Responsabilidades por capa
 
-- **`app/domain/`** — Pure business logic & interfaces (entities, ports, validators). Zero I/O. No imports from outside the domain layer. Functions are pure and testable without mocking.
-- **`app/application/`** — Orchestration layer. `bootstrap.py` builds the dependency graph (DI container). `pipeline.py` executes a list of `UserStory` implementations sequentially, notifying on start/error/complete. `ConexionDatabase` loads config from DB and converts typed values.
-- **`app/adapters/`** — I/O implementations. `SQLServer` implements `PDataBase` via pyodbc. `EWSEmailSender` implements `EmailSender` via exchangelib (OAuth2/EWS). SAP adapter is pending (`sap_logon.py` is empty).
-- **`app/lib/`** — Cross-cutting concerns. Custom logging with auto-screenshot on error. `@retry` decorator for flaky operations. Typed exception hierarchy.
+- **`app/dominio/`** — Lógica de negocio pura e interfaces (entidades, puertos). Sin I/O. Sin imports de infraestructura.
+- **`app/aplicacion/`** — Orquestación. `arranque.py` construye el grafo de dependencias (DI). `tuberia.py` ejecuta historias de usuario secuencialmente. `CargadorConfigBaseDatos` carga configuración desde BD.
+- **`app/infraestructura/`** — Implementaciones de I/O. `ServidorSQL` implementa `PuertoBaseDatos` usando `_CursorAdaptador` (wrappea pyodbc). `RemitenteCorreoEWS` implementa `RemitenteCorreo` via exchangelib. Adaptador SAP pendiente.
+- **`app/libreria/`** — Concerns transversales. Logger con captura automática de pantalla en error. Decorador `@reintentar` para operaciones inestables. Jerarquía de excepciones tipadas.
 
-## Key details
+## Detalles clave
 
-- **Package manager**: `uv` (not pip). Add deps with `uv add`, dev deps with `uv add --dev`. Lockfile: `uv.lock`.
-- **Linter/Formatter**: `ruff` configured in `ruff.toml` — line-length 88, target py311, lint selects E/W/F/UP/B/I, double quotes, space indentation.
-- **Python version**: `>=3.11` (enforced via `.python-version` and `pyproject.toml`).
+- **Gestor de paquetes**: `uv` (no pip). Agregar con `uv add`, dev con `uv add --dev`. Lockfile: `uv.lock`.
+- **Linter/Formatter**: `ruff` configurado en `ruff.toml` — line-length 88, target py311, selects E/W/F/UP/B/I, double quotes.
+- **Python**: `>=3.11` (`.python-version` + `pyproject.toml`).
+- **Framework de pruebas**: `pytest>=8.0.0` (agregado como dev dependency).
 
-### Configuration
+### Configuración
 
-`.env` loaded at runtime via `pydantic-settings` `Settings` class. Double-underscore delimiter maps env vars to nested models:
+`.env` cargado en runtime via `pydantic-settings` clase `Configuracion`. Delimitador `__` para modelos anidados:
 
-| Env var | Mapping | Type |
+| Variable env | Mapping | Tipo |
 |---|---|---|
-| `DATABASE__IP` | `settings.database.ip` | `DatabaseModel` (`@dataclass`+`BaseModel`) |
-| `DATABASE__USERNAME` | `settings.database.username` | |
-| `DATABASE__PASSWORD` | `settings.database.password` | |
-| `DATABASE__DATABASE` | `settings.database.database` | |
-| `DATABASE__SCHEMAA` | `settings.database.schemaa` | (typo preserved) |
-| `LOGS__ROOT_FOLDER` | `settings.logs.root_folder` | `LoggingDataClass` (`@dataclass`) |
-| `LOGS__MSG_INICIO` | `settings.logs.msg_inicio` | |
-| `LOGS__MSG_FINAL` | `settings.logs.msg_final` | |
-| `EWS__CLIENT_ID` | `settings.ews.client_id` | `EmailSenderSettings` (`@dataclass`) |
-| `EWS__TENANT_ID` | `settings.ews.tenant_id` | |
-| `EWS__USERNAME` | `settings.ews.username` | |
-| `EWS__SECRET` | `settings.ews.secret` | |
-| `EWS__SERVER` | `settings.ews.server` | |
+| `DATABASE__IP` | `configuracion.base_datos.ip` | `ModeloBaseDatos` |
+| `DATABASE__USUARIO` | `configuracion.base_datos.usuario` | |
+| `DATABASE__CONTRASENA` | `configuracion.base_datos.contrasena` | |
+| `DATABASE__BASE_DATO` | `configuracion.base_datos.base_datos` | |
+| `DATABASE__ESQUEMA` | `configuracion.base_datos.esquema` | |
+| `LOGS__CARPETA_RAIZ` | `configuracion.logs.carpeta_raiz` | `ConfigLogging` |
+| `LOGS__MENSAJE_INICIO` | `configuracion.logs.mensaje_inicio` | |
+| `LOGS__MENSAJE_FINAL` | `configuracion.logs.mensaje_final` | |
+| `EWS__ID_CLIENTE` | `configuracion.ews.id_cliente` | `ConfigRemitenteCorreo` |
+| `EWS__ID_TENANT` | `configuracion.ews.id_tenant` | |
+| `EWS__USUARIO` | `configuracion.ews.usuario` | |
+| `EWS__SECRETO` | `configuracion.ews.secreto` | |
+| `EWS__SERVIDOR` | `configuracion.ews.servidor` | |
 
-### Database
+### Base de datos
 
-SQL Server via ODBC Driver 17. Schema `mig_cuentas_transitorias` with tables:
+SQL Server via ODBC Driver 17. Esquema `mig_cuentas_transitorias`.
 
+**Tablas:**
 - **`parametros`** — `nombre` (PK, NVARCHAR), `valor` (NVARCHAR), `tipo_dato` (CHECK: STRING/INT/BOOLEAN/LIST), `descripcion` (NVARCHAR nullable).
-- **`correos`** — `correo` (PK, NVARCHAR), `negocio` (NVARCHAR), `nombre` (NVARCHAR), UNIQUE(correo, nombre).
+- **`correos`** — `correo` (PK, NVARCHAR), `negocio` (NVARCHAR), `nombre` (NVARCHAR). UNIQUE(correo, nombre).
 
-DDL script: `.database/ddl-structure-migracion-cuentas-transitorias-tor.sql`.
+Script DDL: `.database/ddl-structure-migracion-cuentas-transitorias-tor.sql`.
 
 ### Logging
 
-Custom `DailyFileHangler` (typo: should be `Handler`) rotates daily. Log filename format: `LOG_<COMPUTERNAME>_<USERNAME>_YYYYMMDD.log`. Log format: `%Y-%m-%d %H:%M:%S | LEVEL | logger: | message`.
+`ManejadorArchivoDiario` (hereda de `logging.FileHandler`) rota diariamente.
+Formato nombre archivo: `LOG_<COMPUTERNAME>_<USERNAME>_YYYYMMDD.log`.
+Formato mensaje: `%Y-%m-%d %H:%M:%S | LEVEL | logger: | message`.
 
-`LoggingError` (custom `Logger` subclass) overrides `.error()` to:
-1. Take a full-screen screenshot via `pyautogui.screenshot()`
-2. Save to `logs/screenshots/ERROR_<COMPUTERNAME>_<USERNAME>_YYYYMMDD_HHMMSS.png`
-3. Append screenshot path to the error message before delegating to `super().error()`
+`LoggerCaptura` (custom `Logger`) sobreescribe `.error()` para:
+1. Tomar captura de pantalla via `pyautogui.screenshot()`
+2. Guardar en `logs/capturas_pantalla/ERROR_<COMPUTERNAME>_<USERNAME>_YYYYMMDD_HHMMSS.png`
+3. Adjuntar ruta de captura al mensaje de error
 
-Configured in `bootstrap.py` via `setup_logging()`.
+Configurado en `arranque.py` via `configurar_logging()`.
 
-### Notifications (email)
+### Notificaciones (correo)
 
-- **Port**: `EmailSender` ABC in `domain/ports/notificacion.py`
-- **Adapter**: `EWSEmailSender` in `adapters/email/ews_service.py` — uses `exchangelib` with OAuth2 credentials
-- **Value object**: `Email` dataclass in `domain/entities/notificacion.py` (subject, body, to, cc, attachments)
-- **Service**: `NotificationService` in `application/notifications/notification_service.py` — wraps sender + Jinja2 HTML template
-- **Template**: `application/notifications/template.html` — responsive HTML email with Jinja2 variables (titulo, descripcion, proceso, estado, bot, fecha_hora)
+- **Puerto**: `RemitenteCorreo` ABC en `app/dominio/puertos/correo.py`
+- **Adaptador**: `RemitenteCorreoEWS` en `app/infraestructura/correo/servicio_ews.py` — exchangelib con OAuth2
+- **Value object**: `Correo` dataclass + `ConfigRemitenteCorreo` en `app/dominio/entidades/correo.py`
+- **Servicio**: `ServicioNotificacion` en `app/aplicacion/notificaciones/servicio_notificacion.py` — wrappea remitente + Jinja2
+- **Plantilla**: `app/aplicacion/notificaciones/plantilla.html` — HTML email responsive con Jinja2 (titulo, descripcion, proceso, estado, bot, fecha_hora)
 
-### Pipeline / User Stories
+### Tubería / Historias de Usuario
 
-- **Port**: `UserStory` ABC in `domain/ports/user_stories/us_basics.py` — requires `ejecutar()` method + `nombre` property (defaults to class name).
-- **Orchestrator**: `Pipeline` in `application/pipeline.py` — iterates user stories, sends notifications on start, error, and completion. On failure, breaks and returns exit code 1.
-- **Implemented stories**:
-  - `DespligueAmbiente` (US00) — creates folders from DB config (e.g., `FolderLocal` + `RutaTemporales`).
-- **Entry point**: `main.py` builds `AppContext` via `bootstrap()`, instantiates `Pipeline` with user stories, calls `pipeline.run()`.
+- **Puerto**: `HistoriaUsuario` ABC en `app/dominio/puertos/historias_usuario/us_base.py` — requiere `ejecutar()` + property `nombre`
+- **Orquestador**: `Tuberia` en `app/aplicacion/tuberia.py` — itera historias, notifica inicio/error/fin. En fallo, corta y retorna código 1.
+- **Historias implementadas**:
+  - `ConfiguracionEntorno` (US00) — crea carpetas desde config BD (`FolderLocal` + `RutaTemporales`)
+- **Entry point**: `main.py` — función `principal()` construye `ContextoApp` via `arranque()`, instancia `Tuberia`, llama a `ejecutar()`
 
-### Configuration type system
+### Sistema de tipos de configuración
 
-`ConexionDatabase.get_database_config()` reads `parametros` table and converts values by type:
+`ValidadorParametro` lee la tabla `parametros` y convierte según `tipo_dato`:
 
-| tipo_dato | Python type | Conversion |
+| tipo_dato | Tipo Python | Conversión |
 |---|---|---|
-| `STRING` | `str` | direct cast |
-| `INT` | `int` | `int(valor)`, fallback to `str` |
+| `STRING` | `str` | cast directo |
+| `INT` | `int` | `int(valor)`, fallback a `str` |
 | `BOOLEAN` | `bool` | `true/1/si/sí/yes` → `True`, `false/0/no` → `False` |
-| `LIST` | `list[str]` | split by `\|` pipe separator |
+| `LIST` | `list[str]` | split por `\|` (pipe) |
 
-Unknown `tipo_dato` values fall back to STRING with a warning.
+Valores con `tipo_dato` desconocido fallback a STRING con warning.
 
-### Retry decorator
+### Decorador @reintentar
 
-`app/lib/retry.py` provides `@retry(times=3, delay_seconds=2.0, exceptions=(Exception,))` for flaky GUI interactions. Wraps the decorated function with configurable retry count, delay, and catchable exceptions. Logs each failed attempt at WARNING level.
+`app/libreria/reintentos.py` — `@reintentar(veces=3, segundos_espera=2.0, excepciones=(Exception,))`.
+Envuelve la función con reintento configurable. Loggea cada fallo a nivel WARNING.
 
-### Exception hierarchy
+### Jerarquía de excepciones
 
 ```
 Exception
-├── EWSEmailSenderError          (direct Exception child — legacy)
-└── RpaError                     (base for all framework errors)
-    ├── SapConnectionError        (SAP session lost)
-    ├── SapElementNotFoundError   (GUI element not found after timeout)
-    ├── EmailSenderError          (email send failure)
-    ├── WorkflowError             (business-rule failure in workflow)
-    └── NotImplementError         (contract not implemented)
+├── ErrorRemitenteEWS           (hijo directo de Exception — legacy)
+└── ErrorRpa                    (base de todos los errores del framework)
+    ├── ErrorConexionSap         (sesión SAP perdida)
+    ├── ErrorElementoSapNoEncontrado (elemento GUI no encontrado)
+    ├── ErrorRemitenteCorreo     (fallo en envío de correo)
+    └── ErrorFlujoTrabajo       (fallo de regla de negocio)
 ```
 
-### Dependencies
+### Dependencias
 
-**Production** (from `pyproject.toml`):
-- `exchangelib>=5.6.0` — EWS email via OAuth2
-- `jinja2>=3.1.6` — HTML email templates
-- `pyautogui>=0.9.54` — screenshot capture for error logging
-- `pydantic>=2.13.4` — data validation
-- `pydantic-settings>=2.14.2` — .env config loading
-- `pyodbc>=5.3.0` — SQL Server connection
+**Producción** (desde `pyproject.toml`):
+- `exchangelib>=5.6.0` — correo EWS via OAuth2
+- `jinja2>=3.1.6` — plantillas HTML email
+- `pyautogui>=0.9.54` — captura de pantalla en errores
+- `pydantic>=2.13.4` — validación de datos
+- `pydantic-settings>=2.14.2` — carga de configuración desde .env
+- `pyodbc>=5.3.0` — conexión SQL Server
 
 **Dev**:
+- `pytest>=8.0.0` — framework de pruebas
 - `ruff>=0.15.20` — linter + formatter
 
-No test framework dependency — uses pytest from the Python standard library discovery.
+## Set de pruebas
 
-## Known issues & pending work
+75 pruebas unitarias distribuidas en 5 archivos:
 
-### Stale migration templates
+| Archivo | Pruebas | Cobertura |
+|---|---|---|
+| `test_parametros_config.py` | 20 | `ValidadorParametro` (STRING/INT/BOOLEAN/LIST/desconocido) + `CargadorConfigBaseDatos` con mock |
+| `test_entidades_dominio.py` | 11 | `Correo`, `ConfigRemitenteCorreo`, `ModeloBaseDatos`, `ModeloParametrosBD` |
+| `test_reintentos.py` | 7 | Decorador `@reintentar`: éxito, fallo, excepción específica, logging, timer |
+| `test_tuberia.py` | 7 | `Tuberia`: flujo exitoso/fallido, corte en error, notificaciones, sin historias |
+| `test_notificaciones.py` | 8 | `ServicioNotificacion` + plantilla HTML: render, envío, CC, error graceful |
 
-- `tests/unit/test_example_workflow.py` imports from `rpa_core.*` — this module does not exist. The test will fail if executed. **Do not add `rpa_core` as a dependency; rewrite or delete the file.**
+Fixtures compartidos en `tests/pruebas_unitarias/conftest.py`.
 
-### SAP adapter
+Ejecutar: `uv run pytest`
 
-- `app/adapters/sap/sap_logon.py` is **empty** — no implementation exists yet.
-- `app/adapters/sap/fake_sap.py` is documented in AGENTS.md but **does not exist** — no SAP test double is available.
+## Trabajo pendiente y conocidos
 
-### Architecture notes
+### Adaptador SAP
 
-- `PDataBase` port (`domain/ports/database.py`) **imports `pyodbc`** and exposes `pyodbc.Cursor` / `pyodbc.Row` in its interface. This couples the domain to a specific database driver and is a known hexagonal purity violation.
-- SQL queries in `config_params.py` use **f-string interpolation** instead of parameterized queries — potential SQL injection risk.
-- `DatabaseModel` (`domain/entities/database.py`) combines `@dataclass(frozen=True, slots=True)` with `pydantic.BaseModel` — unusual but intentional for frozen + pydantic validation.
+- `app/infraestructura/sap/` **no existe** — el propósito principal del bot (automatizar SAP GUI) no tiene implementación.
+- No hay test doubles para SAP.
 
-### Testing gaps
+### Mejoras arquitectónicas pendientes
 
-- No `conftest.py` or pytest configuration files exist; tests are discovered by pytest convention.
-- Only **3 functional tests** exist (all in `tests/unit/`):
-  - `test_validators.py` — 3 test cases for `is_valid_customer_number`
-  - `test_config_params.py` — 1 test case for `ValidadorParametro.validar()`
-- No tests for: `Pipeline`, `bootstrap`, `NotificationService`, `SQLServer`, `EWSEmailSender`, `DespligueAmbiente`, `ConexionDatabase`.
+- Las consultas SQL en `parametros_config.py` usan **f-strings** — migrar a consultas parametrizadas.
+- `CargadorConfigBaseDatos` combina dos responsabilidades (carga parámetros + correos). Separar.
+- `logger.exception()` llamado fuera de bloques `except` en `parametros_config.py` — corregir.
 
-### Naming inconsistencies
+### Seguridad
 
-Known typos in the codebase (intentional or not):
-- `contex.py` → should be `context.py`
-- `DailyFileHangler` → should be `DailyFileHandler`
-- `LoggingError` → is a Logger subclass, not an Error
-- `DespligueAmbiente` → should be `DespliegueAmbiente`
-- `SCHEMAA` (in `.env` key) → should be `SCHEMA`
-- `NotImplementError` → should be `NotImplementedError`
-- Spanish/English mixed naming convention (e.g., `TipoDato` vs `Pipeline`).
+- `.env` está en `.gitignore` — las credenciales no se commitean.
+- Las consultas SQL usan interpolación de strings — riesgo de inyección si el esquema fuera modificable.
+- `TrustServerCertificate=yes` en cadena de conexión — deshabilita validación TLS.
+- Credenciales EWS en texto plano en `.env` — idealmente usar un gestor de secretos.
 
-### Email notification config
+### NOTA para agentes de IA
 
-`.env` contains EWS credentials (`EWS__CLIENT_ID`, `EWS__TENANT_ID`, `EWS__USERNAME`, `EWS__SECRET`, `EWS__SERVER`). The file is listed in `.gitignore` to prevent accidental commits.
-
-### Security notes
-
-- `.env` is in `.gitignore` — credentials are not committed (but file exists in working copy).
-- SQL queries use string interpolation — no parameterized queries.
-- `TrustServerCertificate=yes` in SQL connection string disables TLS certificate validation.
-- No input sanitization beyond the internal type converter.
+Este archivo es la fuente única de verdad sobre la arquitectura del proyecto.
+Antes de proponer cambios, leer este archivo completo.
+No asumir convenciones que no estén documentadas aquí.
+El naming del proyecto está en español (clases, funciones, variables, archivos, comentarios).
+Mantener coherencia con el naming existente.
