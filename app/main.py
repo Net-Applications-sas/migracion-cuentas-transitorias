@@ -2,8 +2,8 @@
 se desarrolla con el fin de poder orquestar las actividades de cada una
 de las historias de usuario
 
-Este punto de entrada tiene unicamente las siguientes responsabilidades
-- Cardar la configuración
+Este punto de entrada tiene únicamente las siguientes responsabilidades
+- Cargar la configuración
 - Configurar el sistema de logging
 - Garantizar las dependencias necesarias para la ejecución
 - Manejo de errores durante toda la aplicación
@@ -12,25 +12,28 @@ Este punto de entrada tiene unicamente las siguientes responsabilidades
 
 import sys
 
-from app.application.bootstrap import bootstrap
-from app.application.pipeline import Pipeline
-from app.application.user_stories.us00_despliegue_ambiente import DespligueAmbiente
-from app.domain.ports.user_stories.us_basics import UserStory
+from app.aplicacion.arranque import arranque
+from app.aplicacion.historias_usuario.us00_configuracion_entorno import (
+    ConfiguracionEntorno,
+)
+from app.aplicacion.tuberia import Tuberia
+from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 
 
-def main() -> int:
-    context = bootstrap()
+def principal() -> int:
+    contexto = arranque()
 
-    # Especifica las historias de usuario actualmente incluidas
-    user_stories: list[UserStory] = [
-        DespligueAmbiente(config=context.config)
-        # todo: add more user stories to be executed
+    historias_usuario: list[HistoriaUsuario] = [
+        ConfiguracionEntorno(config=contexto.config)
+        # TODO: agregar más historias de usuario
     ]
-    pipeline = Pipeline(
-        user_stories=user_stories, notifier=context.notifier, config=context.config
+    tuberia = Tuberia(
+        historias_usuario=historias_usuario,
+        notificador=contexto.notificador,
+        config=contexto.config,
     )
-    return pipeline.run()  # Retorna el exit code para ser replicado a windows
+    return tuberia.ejecutar()
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(principal())
