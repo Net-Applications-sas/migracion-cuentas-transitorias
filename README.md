@@ -64,7 +64,7 @@ app/
 tests/
 └── pruebas_unitarias/
     ├── conftest.py              # Fixtures compartidos
-    ├── test_parametros_config.py    # ValidadorParametro + CargadorBD
+    ├── test_parametros_config.py    # ConfiguracionApp + ConexionBasedatos
     ├── test_entidades_dominio.py    # Entidades de dominio
     ├── test_reintentos.py           # Decorador @reintentar
     ├── test_tuberia.py              # Orquestador Tuberia
@@ -131,6 +131,43 @@ El archivo `.env` está incluido en `.gitignore` para evitar commits accidentale
 
 ---
 
+## Agregar un nuevo parámetro de configuración
+
+Los parámetros operativos del bot se almacenan en la tabla `parametros` de SQL Server.
+El tipo de cada parámetro se declara **exclusivamente** en el modelo `ConfiguracionApp`
+(`app/dominio/configuracion.py`). La base de datos solo guarda `nombre` y `valor` como texto.
+
+Para agregar un nuevo parámetro solo hay que:
+
+1. **Añadir el campo a `ConfiguracionApp`** en `app/dominio/configuracion.py`:
+   ```python
+   class ConfiguracionApp(BaseModel):
+       # ... campos existentes ...
+       MI_NUEVO_PARAMETRO: str  # o int, bool, list[str], etc.
+   ```
+   - `bool`: acepta `true/1/si/sí/yes` y `false/0/no`
+   - `list[str]`: acepta valores separados por pipe `|`
+   - El resto lo convierte pydantic automáticamente (`"42"` → `42`)
+
+2. **Insertar la fila en la tabla `parametros`**:
+   ```sql
+   INSERT INTO mig_cuentas_transitorias.parametros (nombre, valor, descripcion)
+   VALUES ('MI_NUEVO_PARAMETRO', 'valor_deseado', 'Descripción opcional');
+   ```
+
+3. **Acceder al nuevo campo** desde cualquier historia de usuario o servicio que
+   tenga acceso a `ConfiguracionApp`:
+   ```python
+   config = obtener_base_datos_config()  # ConfiguracionApp
+   print(config.MI_NUEVO_PARAMETRO)
+   ```
+
+No se necesita modificar ninguna consulta SQL, ni tocar `parametros_config.py`.
+El `model_validator` `_normalizar_valores_crudos` recorrerá automáticamente
+todos los campos del modelo y aplicará las conversiones de tipo necesarias.
+
+---
+
 ## Uso
 
 ```powershell
@@ -149,7 +186,7 @@ notificando por correo el inicio, cada error y la finalización del proceso.
 ## Pruebas
 
 ```powershell
-# Ejecutar todas las pruebas (75 tests)
+# Ejecutar todas las pruebas (63 tests)
 uv run pytest
 
 # Con detalle
@@ -164,14 +201,14 @@ uv run pytest --cov=app
 
 ### Distribución de pruebas
 
-| Categoría               | Archivo                     | Tests  |
-| ----------------------- | --------------------------- | ------ |
-| Validador de parámetros | `test_parametros_config.py` | 20     |
-| Entidades de dominio    | `test_entidades_dominio.py` | 11     |
-| Decorador @reintentar   | `test_reintentos.py`        | 7      |
-| Orquestador Tuberia     | `test_tuberia.py`           | 7      |
-| Notificaciones          | `test_notificaciones.py`    | 8      |
-| **Total**               |                             | **75** |
+| Categoría                          | Archivo                     | Tests  |
+| ---------------------------------- | --------------------------- | ------ |
+| ConfiguracionApp + ConexionBasedatos | `test_parametros_config.py` | 27     |
+| Entidades de dominio               | `test_entidades_dominio.py` | 11     |
+| Decorador @reintentar              | `test_reintentos.py`        | 7      |
+| Orquestador Tuberia                | `test_tuberia.py`           | 7      |
+| Notificaciones                     | `test_notificaciones.py`    | 11     |
+| **Total**                          |                             | **63** |
 
 ---
 
@@ -223,11 +260,11 @@ main.py
 - ✅ Puertos y adaptadores para BD y correo
 - ✅ Sistema de logging con captura de pantalla
 - ✅ Tubería de User Stories
-- ✅ 75 pruebas unitarias
+- ✅ 63 pruebas unitarias
 - ✅ Plantilla HTML para notificaciones
 - ⏳ **Pendiente**: Adaptador SAP GUI (función principal del bot)
 - ⏳ **Pendiente**: Consultas SQL parametrizadas
-- ⏳ **Pendiente**: Separar responsabilidades en `CargadorConfigBaseDatos`
+- ⏳ **Pendiente**: Separar responsabilidades en `ConexionBasedatos`
 
 ---
 
