@@ -6,6 +6,7 @@ import pytest
 
 from app.aplicacion.notificaciones.mensajes import RUTA_PLANTILLA, obtener_html
 from app.aplicacion.notificaciones.servicio_notificacion import ServicioNotificacion
+from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.correo import Correo
 
 
@@ -65,11 +66,11 @@ class TestServicioNotificacion:
     def test_notificar_envia_correo(
         self,
         mock_remitente: MagicMock,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
     ) -> None:
         servicio = ServicioNotificacion(
             remitente=mock_remitente,
-            config=config_dict,
+            config=configuracion_app,
             para=["destino@test.com"],
         )
 
@@ -87,11 +88,11 @@ class TestServicioNotificacion:
     def test_notificar_con_copia(
         self,
         mock_remitente: MagicMock,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
     ) -> None:
         servicio = ServicioNotificacion(
             remitente=mock_remitente,
-            config=config_dict,
+            config=configuracion_app,
             para=["a@test.com"],
             cc=["jefe@test.com"],
         )
@@ -108,14 +109,14 @@ class TestServicioNotificacion:
     def test_error_envio_no_interrumpe(
         self,
         mock_remitente: MagicMock,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
     ) -> None:
         """Si el envío falla, el servicio no debe lanzar excepción."""
         mock_remitente.enviar.side_effect = RuntimeError("Fallo de red")
 
         servicio = ServicioNotificacion(
             remitente=mock_remitente,
-            config=config_dict,
+            config=configuracion_app,
             para=["a@test.com"],
         )
 
@@ -125,11 +126,11 @@ class TestServicioNotificacion:
     def test_notificar_incluye_html(
         self,
         mock_remitente: MagicMock,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
     ) -> None:
         servicio = ServicioNotificacion(
             remitente=mock_remitente,
-            config=config_dict,
+            config=configuracion_app,
             para=["a@test.com"],
         )
 

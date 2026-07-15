@@ -4,6 +4,7 @@ from unittest.mock import MagicMock
 
 from app.aplicacion.notificaciones.servicio_notificacion import ServicioNotificacion
 from app.aplicacion.tuberia import Tuberia
+from app.dominio.configuracion import Configuracion, ConfiguracionApp
 
 
 class TestTuberia:
@@ -11,13 +12,14 @@ class TestTuberia:
         self,
         historia_ok: MagicMock,
         notificador: ServicioNotificacion,
-        mock_remitente: MagicMock,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
+        config_raiz: Configuracion,
     ) -> None:
         tuberia = Tuberia(
             historias_usuario=[historia_ok, historia_ok],
             notificador=notificador,
-            config=config_dict,
+            config=configuracion_app,
+            config_raiz=config_raiz,
         )
 
         codigo = tuberia.ejecutar()
@@ -29,12 +31,14 @@ class TestTuberia:
         historia_ok: MagicMock,
         historia_error: MagicMock,
         notificador: ServicioNotificacion,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
+        config_raiz: Configuracion,
     ) -> None:
         tuberia = Tuberia(
             historias_usuario=[historia_ok, historia_error, historia_ok],
             notificador=notificador,
-            config=config_dict,
+            config=configuracion_app,
+            config_raiz=config_raiz,
         )
 
         codigo = tuberia.ejecutar()
@@ -44,7 +48,8 @@ class TestTuberia:
     def test_se_detiene_tras_primer_error(
         self,
         notificador: ServicioNotificacion,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
+        config_raiz: Configuracion,
     ) -> None:
         """Verifica que después de un error no se ejecuten más historias."""
 
@@ -67,7 +72,8 @@ class TestTuberia:
         tuberia = Tuberia(
             historias_usuario=[RastreoOk(), RastreoError(), RastreoOk()],
             notificador=notificador,
-            config=config_dict,
+            config=configuracion_app,
+            config_raiz=config_raiz,
         )
 
         tuberia.ejecutar()
@@ -79,12 +85,14 @@ class TestTuberia:
         historia_ok: MagicMock,
         notificador: ServicioNotificacion,
         mock_remitente: MagicMock,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
+        config_raiz: Configuracion,
     ) -> None:
         tuberia = Tuberia(
             historias_usuario=[historia_ok],
             notificador=notificador,
-            config=config_dict,
+            config=configuracion_app,
+            config_raiz=config_raiz,
         )
 
         tuberia.ejecutar()
@@ -96,12 +104,14 @@ class TestTuberia:
         historia_error: MagicMock,
         notificador: ServicioNotificacion,
         mock_remitente: MagicMock,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
+        config_raiz: Configuracion,
     ) -> None:
         tuberia = Tuberia(
             historias_usuario=[historia_error],
             notificador=notificador,
-            config=config_dict,
+            config=configuracion_app,
+            config_raiz=config_raiz,
         )
 
         tuberia.ejecutar()
@@ -114,12 +124,14 @@ class TestTuberia:
         historia_ok: MagicMock,
         notificador: ServicioNotificacion,
         mock_remitente: MagicMock,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
+        config_raiz: Configuracion,
     ) -> None:
         tuberia = Tuberia(
             historias_usuario=[historia_ok],
             notificador=notificador,
-            config=config_dict,
+            config=configuracion_app,
+            config_raiz=config_raiz,
         )
 
         tuberia.ejecutar()
@@ -130,12 +142,14 @@ class TestTuberia:
     def test_sin_historias_no_falla(
         self,
         notificador: ServicioNotificacion,
-        config_dict: dict,
+        configuracion_app: ConfiguracionApp,
+        config_raiz: Configuracion,
     ) -> None:
         tuberia = Tuberia(
             historias_usuario=[],
             notificador=notificador,
-            config=config_dict,
+            config=configuracion_app,
+            config_raiz=config_raiz,
         )
 
         codigo = tuberia.ejecutar()

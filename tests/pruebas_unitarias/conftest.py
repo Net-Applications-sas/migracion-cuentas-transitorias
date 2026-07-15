@@ -4,10 +4,10 @@ from unittest.mock import MagicMock, create_autospec
 
 import pytest
 
-from app.aplicacion.funciones.parametros_config import DiccionarioConfig
 from app.aplicacion.notificaciones.servicio_notificacion import ServicioNotificacion
+from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.correo import Correo
-from app.dominio.puertos.base_datos import CursorBaseDatos, PuertoBaseDatos
+from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.correo import RemitenteCorreo
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 
@@ -23,38 +23,51 @@ def mock_remitente() -> MagicMock:
 
 
 @pytest.fixture
-def mock_cursor() -> MagicMock:
-    """Cursor de base de datos simulado que retorna filas de ejemplo."""
-    cursor = MagicMock(spec=CursorBaseDatos)
-    cursor.obtener_todas.return_value = [("valor1", "STRING"), ("valor2", "INT")]
-    return cursor
-
-
-@pytest.fixture
-def mock_base_datos(mock_cursor: MagicMock) -> MagicMock:
-    """Adaptador de base de datos simulado."""
+def mock_base_datos() -> MagicMock:
+    """Adaptador de base de datos simulado con `seleccionar`."""
     bd = create_autospec(PuertoBaseDatos, instance=True)
-    bd.conectar.return_value = mock_cursor
+    bd.seleccionar.return_value = []  # por defecto sin filas
     return bd
 
 
+@pytest.fixture
+def config_raiz() -> MagicMock:
+    """Configuracion (desde .env) simulada para pruebas."""
+    cfg = MagicMock()
+    cfg.base_datos = MagicMock()
+    cfg.base_datos.esquema = "mig_cuentas_transitorias"
+    cfg.logs = MagicMock()
+    cfg.logs.mensaje_inicio = "Inicio de prueba"
+    return cfg
+
+
 # ---------------------------------------------------------------------------
-# Configuración de ejemplo
+# Configuración de ejemplo (ConfiguracionApp)
 # ---------------------------------------------------------------------------
 
 
 @pytest.fixture
-def config_dict() -> DiccionarioConfig:
-    """Diccionario de configuración típico cargado desde BD."""
-    return {
-        "MensajeNotificacionInicio": "Inicio del proceso",
-        "MensajeNotificacionError": "Error en el proceso",
-        "MensajeNotificacionFin": "Fin del proceso",
-        "NombreFormalProceso": "Migración Cuentas Transitorias",
-        "NickNameProceso": "BotRPA",
-        "FolderLocal": "C:\\RPA\\temp",
-        "RutaTemporales": "archivos_temporales",
-    }
+def configuracion_app() -> ConfiguracionApp:
+    """Instancia de ConfiguracionApp típica cargada desde BD."""
+    return ConfiguracionApp(
+        CANTIDAD_INTENTOS=3,
+        DELAY_ALTO=10,
+        DELAY_BAJO=1,
+        DELAY_MEDIO=5,
+        DEPURAR_LOGS=False,
+        FOLDER_LOCAL="C:\\RPA\\temp",
+        LOGS_AUDITORIA="auditoria",
+        NOTIFICACION_ERROR="Error en el proceso",
+        NOTIFICACION_FIN="Fin del proceso",
+        NOTIFICACION_INICIO="Inicio del proceso",
+        NICKNAME_PROCESO="BotRPA",
+        NIVEL_LOG="INFO",
+        NOMBRE_PROCESO="Migración Cuentas Transitorias",
+        RUTA_TEMPORALES="archivos_temporales",
+        SCREENSHOTS="capturas",
+        TIEMPO_DIAS_DEPURAR_LOG=30,
+        TABLAS_BASEDATOS=["tabla1", "tabla2"],
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -64,12 +77,13 @@ def config_dict() -> DiccionarioConfig:
 
 @pytest.fixture
 def notificador(
-    mock_remitente: MagicMock, config_dict: DiccionarioConfig
+    mock_remitente: MagicMock,
+    configuracion_app: ConfiguracionApp,
 ) -> ServicioNotificacion:
     """Servicio de notificación configurado con remitente mock."""
     return ServicioNotificacion(
         remitente=mock_remitente,
-        config=config_dict,
+        config=configuracion_app,
         para=["test@example.com"],
     )
 
