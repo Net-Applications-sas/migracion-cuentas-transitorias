@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="utf-8">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            background: #f4f4f4;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 20px auto;
+            background: #fff;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .header {
+            background: #005b96;
+            color: #fff;
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 22px;
+            white-space: nowrap;
+        }
+
+        .header-time {
+            font-size: 13px;
+            white-space: nowrap;
+            opacity: 0.9;
+        }
+
+        .body {
+            padding: 20px;
+            color: #333;
+        }
+
+        .status {
+            display: inline-block;
+            padding: 6px 14px;
+            border-radius: 4px;
+            font-weight: bold;
+            text-transform: uppercase;
+            font-size: 12px;
+        }
+
+        .status-pendiente {
+            background: #fff3cd;
+            color: #856404;
+        }
+
+        .status-error {
+            background: #f8d7da;
+            color: #721c24;
+        }
+
+        .status-completado {
+            background: #d4edda;
+            color: #155724;
+        }
+
+        .footer {
+            background: #eee;
+            padding: 12px;
+            text-align: center;
+            font-size: 12px;
+            color: #666;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>{{ titulo }}</h1>
+            <span class="header-time">{{ fecha_hora }}</span>
+        </div>
+        <div class="body">
+            <p><strong>Proceso:</strong> {{ proceso }} ({{ bot }})</p>
+            <p><strong>Estado:</strong> <span class="status status-{{ estado }}">{{ estado }}</span></p>
+            <p><strong>Descripción:</strong></p>
+            <p>{{ descripcion }}</p>
+        </div>
+        <div class="footer">
+            <p>Este mensaje fue generado automáticamente por el sistema RPA.</p>
+        </div>
+    </div>
+</body>
+
+</html>

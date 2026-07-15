@@ -1,0 +1,57 @@
+import logging
+
+import pyodbc
+
+from app.dominio.entidades.base_datos import ModeloBaseDatos
+from app.dominio.puertos.base_datos import PuertoBaseDatos
+
+logger = logging.getLogger(__name__)
+
+
+class _CursorAdaptador:
+    """Wrappeador de pyodbc.Cursor para cumplir el protocolo CursorBaseDatos."""
+
+    def __init__(self, cursor: pyodbc.Cursor):
+        self._cursor = cursor
+
+    def ejecutar(self, consulta: str, parametros: tuple | None = None) -> None:
+        self._cursor.execute(consulta, parametros or ())
+
+    def obtener_todas(self) -> list[tuple]:
+        return [tuple(row) for row in self._cursor.fetchall()]  # type: ignore
+
+    def cerrar(self) -> None:
+        self._cursor.close()
+
+
+class ServidorSQL(PuertoBaseDatos):
+    def __init__(self, config_bd: ModeloBaseDatos) -> None:
+        self.cadena_conexion = (
+            "DRIVER={ODBC Driver 17 for SQL Server};"
+            f"SERVER={config_bd.ip};"
+            f"Database={config_bd.base_datos};"
+            f"UID={config_bd.usuario};"
+            f"PWD={config_bd.contrasena};"
+            "TrustServerCertificate=yes;"
+        )
+
+    def conectar(self) -> _CursorAdaptador:
+        logger.info("Intentando conectar a SQL Server")
+        try:
+            conexion = pyodbc.connect(self.cadena_conexion)
+            logger.info("Conexión a SQL Server establecida correctamente")
+            return _CursorAdaptador(conexion.cursor())
+        except Exception as e:
+            logger.exception("Error al conectar a la base de datos")
+            raise ConnectionError(f"Error al conectar a la base de datos: {e}") from e
+
+    def seleccionar(
+        self, consulta: str, parametros: tuple | None = None
+    ) -> list[tuple] | None:
+        logger.debug("Ejecutando consulta SQL: %s", consulta)
+        cursor = self.conectar()
+        try:
+            cursor.ejecutar(consulta=consulta, parametros=parametros)
+            return cursor.obtener_todas()
+        finally:
+            cursor.cerrar()

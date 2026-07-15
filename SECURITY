@@ -1,0 +1,89 @@
+# Política de seguridad
+
+## Alcance
+
+Este documento aplica al proyecto **migracion-cuentas-transitorias**, un bot
+RPA de uso interno para Colsubsidio que maneja credenciales de acceso a
+SQL Server, SAP GUI y Exchange (EWS). Dado que es un repositorio privado de
+uso interno, esta política está orientada al equipo de automatización RPA
+y a cualquier colaborador con acceso al repositorio.
+
+---
+
+## Reportar una vulnerabilidad o exposición de credenciales
+
+Si detectas alguna de las siguientes situaciones:
+
+- Credenciales, contraseñas, tokens o cadenas de conexión commiteadas por
+  error en el repositorio (incluyendo en el historial de Git, no solo en
+  el último commit).
+- Un archivo `.env` real subido accidentalmente.
+- Cualquier vulnerabilidad en el manejo de datos de SAP, SQL Server o EWS.
+- Cualquier comportamiento del bot que pueda exponer información sensible
+  en logs, capturas de pantalla o notificaciones por correo.
+
+**No abras un Issue público en el repositorio.** Repórtalo directamente a:
+
+- El líder del equipo de automatización RPA de Colsubsidio.
+- El autor/mantenedor del proyecto: **Andres Felipe Silva** ([AND3SIL4](https://github.com/AND3SIL4)).
+
+Incluye en tu reporte:
+1. Descripción del problema y dónde se encontró (archivo, commit, línea).
+2. Impacto potencial (¿qué credencial o dato queda expuesto?).
+3. Pasos para reproducirlo, si aplica.
+
+---
+
+## Qué hacer si se expone una credencial
+
+Si una credencial real (contraseña de base de datos, secreto de EWS, token
+de SAP, etc.) queda expuesta en un commit, aunque sea en una rama que luego
+se borra:
+
+1. **Rotar la credencial inmediatamente** en el sistema correspondiente
+   (SQL Server, Azure AD para EWS, SAP), sin esperar a limpiar el historial
+   de Git. Una credencial expuesta debe considerarse comprometida aunque
+   se elimine del repositorio después.
+2. **Notificar al líder del equipo** para que otros procesos que dependan
+   de esa misma credencial se actualicen.
+3. **Limpiar el historial de Git** si es necesario (`git filter-repo` o
+   equivalente), coordinando con el equipo para evitar romper otras ramas
+   activas.
+4. **Revisar el `.gitignore`** para confirmar que el archivo que causó la
+   exposición esté correctamente ignorado hacia adelante.
+
+---
+
+## Buenas prácticas para colaboradores
+
+- **Nunca** commitear el archivo `.env` real. Usar siempre `.env.example`
+  como plantilla de referencia.
+- Configurar credenciales únicamente mediante variables de entorno o el
+  gestor de secretos que use el equipo (Azure Key Vault, GitHub Secrets
+  en workflows, etc.) — nunca hardcodeadas en el código.
+- Revisar el contenido de capturas de pantalla (`screenshots/`) y logs de
+  auditoría (`logs_auditoria/`) antes de compartirlos fuera del equipo,
+  ya que el bot interactúa con datos reales de SAP.
+- Antes de hacer `git push`, revisar el diff (`git diff --staged`) para
+  confirmar que no se están subiendo credenciales, IPs internas sensibles
+  fuera de lo ya documentado en el README, o datos de producción.
+- Los Pull Requests que toquen `app/infraestructura/base_datos/` o
+  `app/infraestructura/correo/` requieren revisión obligatoria de un
+  `CODEOWNER`, dado que ahí vive el manejo de credenciales y conexiones
+  externas.
+
+---
+
+## Versiones soportadas
+
+Al ser un bot de proceso interno (no una librería versionada públicamente),
+solo se da soporte y se aplican parches de seguridad sobre la **última
+versión publicada** en la rama `develop` y sus releases más recientes.
+Las versiones anteriores no reciben backports de seguridad.
+
+---
+
+## Contacto
+
+Para cualquier duda sobre esta política, contactar al líder del equipo de
+automatización RPA de Colsubsidio.
