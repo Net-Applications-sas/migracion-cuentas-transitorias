@@ -1,1 +1,137 @@
+# Guía de contribución
 
+Gracias por colaborar con **migracion-cuentas-transitorias**. Esta guía resume
+el flujo de trabajo esperado para mantener el proyecto consistente y evitar
+errores comunes (como los que ya hemos visto con la configuración).
+
+---
+
+## Requisitos previos
+
+- Python >= 3.11
+- [uv](https://docs.astral.sh/uv/) como gestor de paquetes
+- Acceso al esquema `mig_cuentas_transitorias` en SQL Server (para pruebas
+  de integración manuales)
+- Archivo `.env` configurado localmente (ver `.env.example`)
+
+---
+
+## Flujo de trabajo
+
+1. **Crear una rama** a partir de `develop`, con un nombre descriptivo:
+   ```
+   feature/nombre-corto
+   fix/nombre-corto
+   docs/nombre-corto
+   ```
+2. **Desarrollar el cambio**, siguiendo las convenciones de este documento.
+3. **Correr el linter y el formateador** antes de subir cambios:
+   ```powershell
+   ruff check . --fix
+   ruff format .
+   ```
+4. **Correr toda la suite de pruebas** y confirmar que pasan:
+   ```powershell
+   uv run pytest
+   ```
+5. **Abrir un Pull Request hacia `develop`**, usando la plantilla de PR.
+6. Esperar la aprobación de al menos un `CODEOWNER` antes de mergear.
+
+---
+
+## Convención de commits
+
+Este proyecto usa [Conventional Commits](https://www.conventionalcommits.org/es/v1.0.0/).
+El workflow de badges y el `CHANGELOG.md` se basan en estos prefijos:
+
+| Prefijo    | Uso                                                              |
+| ---------- | ----------------------------------------------------------------- |
+| `feat:`    | Nueva funcionalidad o historia de usuario                        |
+| `fix:`     | Corrección de un bug                                              |
+| `docs:`    | Cambios solo de documentación (README, CHANGELOG, comentarios)   |
+| `refactor:`| Cambio de código que no agrega funcionalidad ni corrige un bug   |
+| `test:`    | Agregar o modificar pruebas                                      |
+| `chore:`   | Tareas de mantenimiento (dependencias, configuración de CI, etc.)|
+
+Ejemplo:
+```
+feat: agregar historia de usuario US01 para validación de cuentas
+fix: corregir conversión de booleanos en ConfiguracionApp
+docs: actualizar README con nuevo parámetro TiempoDiasDepurarLogs
+```
+
+---
+
+## Agregar un nuevo parámetro de configuración
+
+Este es el flujo más propenso a errores del proyecto — sigue los 3 pasos
+exactamente en este orden:
+
+1. **Agregar el campo a `ConfiguracionApp`** en `app/dominio/configuracion.py`,
+   usando el mismo nombre **exacto** (mayúsculas/minúsculas) que tendrá en la
+   base de datos:
+   ```python
+   class ConfiguracionApp(BaseModel):
+       # ... campos existentes ...
+       MiNuevoParametro: str  # o int, bool, list[str]
+   ```
+2. **Insertar la fila en la tabla `parametros`**, con el `nombre` idéntico
+   al campo declarado:
+   ```sql
+   INSERT INTO mig_cuentas_transitorias.parametros (nombre, valor, descripcion)
+   VALUES ('MiNuevoParametro', 'valor_deseado', 'Descripción opcional');
+   ```
+3. **Correr las pruebas** para confirmar que `ConfiguracionApp` carga
+   correctamente antes de abrir el PR:
+   ```powershell
+   uv run pytest -k "test_parametros_config"
+   ```
+
+> Si el nombre del campo en Python no coincide exactamente con el `nombre`
+> en la base de datos, Pydantic lo reporta como `Field required` aunque el
+> parámetro exista en la tabla. Este es el error más común al agregar
+> configuración nueva — revisa mayúsculas y espacios con cuidado.
+
+---
+
+## Estándares de código
+
+- **Tipado:** todo el código nuevo debe incluir type hints. El proyecto usa
+  Pylance/type-checking estricto en `app/dominio/`.
+- **Arquitectura Hexagonal:** el código en `app/dominio/` **no debe importar
+  nada de `app/infraestructura/`** ni de librerías externas de I/O (pyodbc,
+  exchangelib, etc.). Toda dependencia externa entra a través de un puerto
+  (`app/dominio/puertos/`) implementado en `app/infraestructura/`.
+- **Pruebas:** todo cambio de lógica de negocio debe incluir pruebas
+  correspondientes en `tests/pruebas_unitarias/`. No se aceptan PRs que
+  bajen la cobertura de tests existente.
+- **Sin credenciales en el código:** nunca commitear `.env`, tokens,
+  contraseñas o cadenas de conexión reales. Usar siempre `.env.example`
+  como referencia.
+
+---
+
+## Versionado y releases
+
+El proyecto sigue [Versionado Semántico](https://semver.org/lang/es/):
+
+- `MAJOR` — cambios incompatibles en la configuración o el flujo del bot.
+- `MINOR` — nuevas historias de usuario o funcionalidades compatibles.
+- `PATCH` — corrección de bugs sin cambios de comportamiento.
+
+Al publicar una nueva versión:
+1. Actualizar `CHANGELOG.md` moviendo las entradas de `[Sin publicar]` a una
+   nueva sección con el número de versión y la fecha.
+2. Crear el tag correspondiente:
+   ```powershell
+   git tag v1.1.0
+   git push --tags
+   ```
+3. El workflow de GitHub Actions actualizará automáticamente el badge de
+   versión en el README.
+
+---
+
+## ¿Dudas?
+
+Contactar al líder del equipo de automatización RPA de Colsubsidio.
