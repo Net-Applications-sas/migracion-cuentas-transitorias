@@ -1,14 +1,14 @@
 import logging
 from pathlib import Path
 
-from app.aplicacion.funciones.parametros_config import DiccionarioConfig
+from app.aplicacion.funciones.parametros_config import ConfiguracionApp
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 
 logger = logging.getLogger(__name__)
 
 
 class ConfiguracionEntorno(HistoriaUsuario):
-    def __init__(self, config: DiccionarioConfig) -> None:
+    def __init__(self, config: ConfiguracionApp) -> None:
         self._config = config
 
     def ejecutar(self) -> None:
@@ -17,10 +17,10 @@ class ConfiguracionEntorno(HistoriaUsuario):
 
         logger.info("Despliegue de US00 finalizado correctamente")
 
-    def _crear_carpetas(self, config: DiccionarioConfig) -> None:
+    def _crear_carpetas(self, config: ConfiguracionApp) -> None:
         # Carpetas locales de ejecución
-        root = config["FolderLocal"]
-        temp = f"{root}\\{config['RutaTemporales']}"
+        root = config.FOLDER_LOCAL
+        temp = f"{root}\\{config.RUTA_TEMPORALES}"
 
         carpetas_a_crear: tuple = (temp,)
 

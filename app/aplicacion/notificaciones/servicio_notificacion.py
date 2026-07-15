@@ -1,7 +1,7 @@
 import logging
 from typing import Literal
 
-from app.aplicacion.funciones.parametros_config import DiccionarioConfig
+from app.aplicacion.funciones.parametros_config import ConfiguracionApp
 from app.aplicacion.notificaciones.mensajes import obtener_html
 from app.dominio.entidades.correo import Correo
 from app.dominio.puertos.correo import RemitenteCorreo
@@ -20,7 +20,7 @@ class ServicioNotificacion:
     def __init__(
         self,
         remitente: RemitenteCorreo,
-        config: DiccionarioConfig,
+        config: ConfiguracionApp,
         para: list[str],
         cc: list[str] | None = None,
     ) -> None:
@@ -46,7 +46,7 @@ class ServicioNotificacion:
                 titulo=asunto,
                 descripcion=detalles,
                 estado=estado,
-                nombre=str(self._config["NombreFormalProceso"]),
-                apodo=str(self._config["NickNameProceso"]),
+                nombre=str(self._config.NOMBRE_PROCESO),
+                apodo=str(self._config.NICKNAME_PROCESO),
             ),
         )

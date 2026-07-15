@@ -31,6 +31,7 @@ def principal() -> int:
         historias_usuario=historias_usuario,
         notificador=contexto.notificador,
         config=contexto.config,
+        config_raiz=contexto.configuracion_raiz,
     )
     return tuberia.ejecutar()
 
