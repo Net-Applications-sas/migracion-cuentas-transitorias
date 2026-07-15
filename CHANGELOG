@@ -1,0 +1,42 @@
+# Changelog
+
+Todos los cambios notables de este proyecto se documentan en este archivo.
+
+El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
+y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (`MAJOR.MINOR.PATCH`).
+
+## [Sin publicar]
+
+### Agregado
+- Nada por el momento.
+
+### Cambiado
+- Nada por el momento.
+
+### Corregido
+- Nada por el momento.
+
+## [0.0.1] - 2026-07-14
+
+### Agregado
+- Estructura inicial del proyecto bajo Arquitectura Hexagonal (Puertos y Adaptadores).
+- Modelo `ConfiguracionApp` (Pydantic) para cargar y validar los parámetros
+  operativos del bot desde la tabla `parametros` de SQL Server, con conversión
+  automática de tipos (`str`, `int`, `bool`, `list[str]`) mediante un
+  `model_validator` genérico.
+- Conexión a base de datos SQL Server vía ODBC Driver 17 (`ServidorSQL`).
+- Servicio de notificaciones por correo vía Exchange Web Services (EWS) con
+  OAuth2, con plantillas HTML renderizadas mediante Jinja2.
+- Decorador `@reintentar` para reintentos configurables en operaciones RPA.
+- Historia de usuario US00: configuración del entorno (creación de carpetas
+  locales necesarias antes de iniciar el proceso).
+- Suite de pruebas unitarias con pytest (63 tests).
+- Configuración de linting y formateo con Ruff.
+- README con guía de instalación, configuración, arquitectura y proceso
+  para agregar nuevos parámetros de configuración.
+- Badges de versión, stack tecnológico y estado del proyecto.
+- Workflow de GitHub Actions para actualizar automáticamente el badge de
+  versión del README al publicar un nuevo tag.
+
+### Notas
+- Framework de automatización SAP GUI Scripting pendiente de implementar.
