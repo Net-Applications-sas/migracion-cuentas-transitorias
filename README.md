@@ -1,10 +1,34 @@
 # migracion-rpa-cuentas-transitorias
 
+![Versión](https://img.shields.io/badge/version-0.0.1-blue?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)
+![SQL Server](https://img.shields.io/badge/SQL_Server-ODBC_17-CC2927?style=flat-square&logo=microsoftsqlserver&logoColor=white)
+![Tests](https://img.shields.io/badge/tests-+63-2ea44f?style=flat-square&logo=pytest&logoColor=white)
+![Ruff](https://img.shields.io/badge/lint-ruff-D7FF64?style=flat-square&logo=ruff&logoColor=black)
+![uv](https://img.shields.io/badge/package_manager-uv-DE5FE9?style=flat-square)
+![Arquitectura](https://img.shields.io/badge/arquitectura-hexagonal-6f42c1?style=flat-square)
+![Estado](https://img.shields.io/badge/estado-en_desarrollo-yellow?style=flat-square)
+![Licencia](https://img.shields.io/badge/uso-interno_Colsubsidio-lightgrey?style=flat-square)
+
 **Bot RPA** que automatiza SAP GUI para migrar cuentas transitorias (locale CO/ES).
 
 Construido con **Python 3.11** y **Arquitectura Hexagonal** (Puertos y Adaptadores)
 para garantizar mantenibilidad, testabilidad y bajo acoplamiento entre la lógica
 de negocio y los detalles técnicos (SAP, base de datos, correo electrónico).
+
+---
+
+## Información relevante
+
+- **Autor:** Andres Felipe Silva ([AND3SIL4](https://github.com/AND3SIL4)) — Responsable Automatización RPA
+- **Organización:** Colsubsidio — equipo de automatización de procesos RPA
+- **Soporte:** contactar al líder del equipo para dudas o consultas técnicas
+- **Licencia:** Uso interno — Colsubsidio. Todos los derechos reservados. (ver [`LICENSE`](./LICENSE))
+- **Lenguaje:** Python >= 3.11
+- **Base de datos:** SQL Server vía ODBC Driver 17
+- **Correo:** Exchange Web Services (EWS) con OAuth2
+- **Gestor de paquetes:** uv
+- **Linter/Formatter:** Ruff (`ruff check .` / `ruff format .`)
 
 ---
 
@@ -73,35 +97,6 @@ tests/
 
 ---
 
-## Requisitos previos
-
-1. **Python** >= 3.11 instalado.
-2. **uv** — gestor de paquetes. Instalar con:
-   ```powershell
-   pip install uv
-   ```
-   o seguir [guía oficial](https://docs.astral.sh/uv/).
-3. **ODBC Driver 17 for SQL Server** instalado.
-4. Archivo **`.env`** en la raíz del proyecto (ver sección Configuración).
-
----
-
-## Instalación
-
-```powershell
-# Clonar el repositorio
-git clone <url-del-repo>
-cd migracion-rpa-cuentas-transitorias
-
-# Sincronizar dependencias
-uv sync
-
-# Verificar instalación
-uv run pytest tests --quiet
-```
-
----
-
 ## Configuración
 
 Crear un archivo `.env` en la raíz del proyecto con las siguientes variables:
@@ -137,29 +132,35 @@ Los parámetros operativos del bot se almacenan en la tabla `parametros` de SQL 
 El tipo de cada parámetro se declara **exclusivamente** en el modelo `ConfiguracionApp`
 (`app/dominio/configuracion.py`). La base de datos solo guarda `nombre` y `valor` como texto.
 
+> **Importante:** el nombre del campo en `ConfiguracionApp` debe coincidir **exactamente**
+> (mismas mayúsculas/minúsculas) con el valor de la columna `nombre` en la tabla `parametros`.
+> Pydantic no infiere ni normaliza nombres — si no coinciden, el campo se reporta como
+> `Field required` aunque el parámetro exista en la base de datos.
+
 Para agregar un nuevo parámetro solo hay que:
 
-1. **Añadir el campo a `ConfiguracionApp`** en `app/dominio/configuracion.py`:
+1. **Añadir el campo a `ConfiguracionApp`** en `app/dominio/configuracion.py`,
+   usando el mismo nombre exacto que tendrá en la tabla:
    ```python
    class ConfiguracionApp(BaseModel):
        # ... campos existentes ...
-       MI_NUEVO_PARAMETRO: str  # o int, bool, list[str], etc.
+       MiNuevoParametro: str  # o int, bool, list[str], etc.
    ```
    - `bool`: acepta `true/1/si/sí/yes` y `false/0/no`
    - `list[str]`: acepta valores separados por pipe `|`
    - El resto lo convierte pydantic automáticamente (`"42"` → `42`)
 
-2. **Insertar la fila en la tabla `parametros`**:
+2. **Insertar la fila en la tabla `parametros`**, con el `nombre` idéntico al campo:
    ```sql
    INSERT INTO mig_cuentas_transitorias.parametros (nombre, valor, descripcion)
-   VALUES ('MI_NUEVO_PARAMETRO', 'valor_deseado', 'Descripción opcional');
+   VALUES ('MiNuevoParametro', 'valor_deseado', 'Descripción opcional');
    ```
 
 3. **Acceder al nuevo campo** desde cualquier historia de usuario o servicio que
    tenga acceso a `ConfiguracionApp`:
    ```python
    config = obtener_base_datos_config()  # ConfiguracionApp
-   print(config.MI_NUEVO_PARAMETRO)
+   print(config.MiNuevoParametro)
    ```
 
 No se necesita modificar ninguna consulta SQL, ni tocar `parametros_config.py`.
@@ -199,32 +200,6 @@ uv run pytest -k "test_int"
 uv run pytest --cov=app
 ```
 
-### Distribución de pruebas
-
-| Categoría                          | Archivo                     | Tests  |
-| ---------------------------------- | --------------------------- | ------ |
-| ConfiguracionApp + ConexionBasedatos | `test_parametros_config.py` | 27     |
-| Entidades de dominio               | `test_entidades_dominio.py` | 11     |
-| Decorador @reintentar              | `test_reintentos.py`        | 7      |
-| Orquestador Tuberia                | `test_tuberia.py`           | 7      |
-| Notificaciones                     | `test_notificaciones.py`    | 11     |
-| **Total**                          |                             | **63** |
-
----
-
-## Linter y Formateo
-
-```powershell
-# Verificar lint
-ruff check .
-
-# Auto-corregir lint
-ruff check . --fix
-
-# Formatear código
-ruff format .
-```
-
 ---
 
 ## Arquitectura Hexagonal
@@ -232,12 +207,12 @@ ruff format .
 ### Principios aplicados
 
 | Principio                     | Cómo se aplica                                                                                             |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------ |
 | **Dominio puro**              | `app/dominio/` no importa nada de infraestructura ni librerías externas (solo stdlib y puertos)            |
 | **Puertos (interfaces)**      | ABCs en `app/dominio/puertos/` definen contratos (`PuertoBaseDatos`, `RemitenteCorreo`, `HistoriaUsuario`) |
 | **Adaptadores**               | `app/infraestructura/` implementa los puertos (`ServidorSQL`, `RemitenteCorreoEWS`)                        |
 | **Inversión de dependencias** | `arranque.py` construye el grafo e inyecta adaptadores en los casos de uso                                 |
-| **Cursor genérico**           | `CursorBaseDatos` (Protocol) abstrae el cursor de pyodbc; el dominio nunca conoce el driver concreto       |
+| **Cursor genérico**           | `CursorBaseDatos` (Protocol) abstrae el cursor de pyodbc; el dominio nunca conoce el driver concreto        |
 
 ### Flujo de ejecución
 
@@ -251,32 +226,3 @@ main.py
        ├─ ... (futuras historias)
        └─ notifica fin o error
 ```
-
----
-
-## Estado del proyecto
-
-- ✅ Arquitectura hexagonal implementada
-- ✅ Puertos y adaptadores para BD y correo
-- ✅ Sistema de logging con captura de pantalla
-- ✅ Tubería de User Stories
-- ✅ 63 pruebas unitarias
-- ✅ Plantilla HTML para notificaciones
-- ⏳ **Pendiente**: Adaptador SAP GUI (función principal del bot)
-- ⏳ **Pendiente**: Consultas SQL parametrizadas
-- ⏳ **Pendiente**: Separar responsabilidades en `ConexionBasedatos`
-
----
-
-## Autor
-
-**Andres Felipe Silva ([AND3SIL4](https://GITHUB.COM/AND3SIL4)) Responsable Automatización RPA** — Colsubsidio
-
-Proyecto mantenido por el equipo de automatización de procesos RPA.
-Para soporte o consultas técnicas, contactar al líder del equipo.
-
----
-
-## Licencia
-
-Uso interno — Colsubsidio. Todos los derechos reservados.
