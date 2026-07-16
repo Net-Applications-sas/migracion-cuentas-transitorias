@@ -13,8 +13,8 @@ Este punto de entrada tiene únicamente las siguientes responsabilidades
 import sys
 
 from app.aplicacion.arranque import arranque
-from app.aplicacion.historias_usuario.us00_configuracion_entorno import (
-    ConfiguracionEntorno,
+from app.aplicacion.historias_usuario.us00_despliegue_ambiente import (
+    DespliegueAmbiente,
 )
 from app.aplicacion.tuberia import Tuberia
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
@@ -24,7 +24,7 @@ def principal() -> int:
     contexto = arranque()
 
     historias_usuario: list[HistoriaUsuario] = [
-        ConfiguracionEntorno(config=contexto.config)
+        DespliegueAmbiente(contexto.config, contexto.configuracion_raiz)
         # TODO: agregar más historias de usuario
     ]
     tuberia = Tuberia(

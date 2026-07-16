@@ -33,7 +33,10 @@ class ConfiguracionApp(BaseModel):
     RUTA_TEMPORALES: str
     SCREENSHOTS: str
     TIEMPO_DIAS_DEPURAR_LOG: int
-    TABLAS_BASEDATOS: list[str]
+    HOJAS_INSUMO: list[str]
+    RUTA_INPUT: str
+    RUTA_OUTPUT: str
+    NOMBRE_INSUMO: str
     # Fin configuración de parametros para casting desde la base de datos
 
     @model_validator(mode="before")
