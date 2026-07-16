@@ -17,27 +17,25 @@ def arranque() -> ContextoApp:
     """Carga configuración, prepara logging y construye las
     dependencias compartidas por todas las historias de usuario.
     """
-    configuracion_raiz = Configuracion()  # type: ignore - configuración de entorno desde raíz
+    config_raiz = Configuracion()  # type: ignore - configuración de entorno desde raíz
 
-    raiz_logs = Path(configuracion_raiz.logs.carpeta_raiz)
+    raiz_logs = Path(config_raiz.logs.carpeta_raiz)
     configurar_logging(
         raiz_logs / "logs_auditoria", raiz_logs / "capturas_pantalla", nivel="DEBUG"
     )
     logger.debug("Configuración de entorno cargada")
 
-    base_datos = ServidorSQL(config_bd=configuracion_raiz.base_datos)
+    base_datos = ServidorSQL(config_bd=config_raiz.base_datos)
 
     config_ews = ConfigRemitenteCorreo(
-        id_cliente=configuracion_raiz.ews.id_cliente,
-        id_tenant=configuracion_raiz.ews.id_tenant,
-        usuario=configuracion_raiz.ews.usuario,
-        secreto=configuracion_raiz.ews.secreto,
-        servidor=configuracion_raiz.ews.servidor,
+        id_cliente=config_raiz.ews.id_cliente,
+        id_tenant=config_raiz.ews.id_tenant,
+        usuario=config_raiz.ews.usuario,
+        secreto=config_raiz.ews.secreto,
+        servidor=config_raiz.ews.servidor,
     )
 
-    cargador_bd = ConexionBasedatos(
-        configuracion=configuracion_raiz, base_datos=base_datos
-    )
+    cargador_bd = ConexionBasedatos(configuracion=config_raiz, base_datos=base_datos)
     config = cargador_bd.obtener_base_datos_config()
     logger.info("Configuración cargada correctamente desde la base de datos")
 
@@ -48,7 +46,7 @@ def arranque() -> ContextoApp:
     )
 
     return ContextoApp(
-        configuracion_raiz=configuracion_raiz,
+        configuracion_raiz=config_raiz,
         base_datos=base_datos,
         notificador=notificador,
         config=config,

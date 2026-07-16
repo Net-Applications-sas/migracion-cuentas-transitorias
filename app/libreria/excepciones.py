@@ -14,6 +14,23 @@ class ErrorRpa(Exception):
     """Excepción base para todos los errores del framework."""
 
 
+class ErrorInsumoNoEncontrado(ErrorRpa):
+    def __init__(self, insumo: str) -> None:
+        super().__init__(
+            f"El siguiente insumo '{insumo}' no fue encontrado "
+            "por favor valide existencia en la ruta indicada para ejecutar nuevamente"
+        )
+
+
+class ErrorHojasFaltanteEnArchivoInsumo(ErrorRpa):
+    def __init__(self, insumo: str, hojas: list[str]) -> None:
+        hojas_faltantes = ", ".join(hojas)
+        super().__init__(
+            f"Las siguientes hojas [{hojas_faltantes}], no se encuentran presentes "
+            f"en el archivo insumo {insumo}"
+        )
+
+
 class ErrorConexionSap(ErrorRpa):
     """No se pudo conectar o se perdió la sesión de SAP Logon."""
 
