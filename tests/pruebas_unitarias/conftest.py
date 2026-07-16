@@ -66,7 +66,7 @@ def configuracion_app() -> ConfiguracionApp:
         RUTA_TEMPORALES="archivos_temporales",
         SCREENSHOTS="capturas",
         TIEMPO_DIAS_DEPURAR_LOG=30,
-        TABLAS_BASEDATOS=["tabla1", "tabla2"],
+        HOJAS_INSUMO=["tabla1", "tabla2"],
     )
 
 
