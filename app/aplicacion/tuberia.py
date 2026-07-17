@@ -45,7 +45,8 @@ class Tuberia:
             try:
                 hu.ejecutar()  # Se ejecuta el contenido principal de cada hu
             except Exception as exc:
-                logger.exception("Fallo en la historia de usuario '%s'", hu.nombre)
+                logger.error("Error en la historia de usuario '%s'", hu.nombre)
+                logger.error("Mensaje de error %s", str(exc))
                 self._notificador.notificar(
                     asunto=str(self._config.NOTIFICACION_ERROR),
                     detalles=(

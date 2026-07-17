@@ -81,7 +81,7 @@ class DespliegueAmbiente(HistoriaUsuario):
                 fecha_archivo = datetime.strptime(match.group(1), "%Y%m%d")
                 if fecha_archivo < limite:
                     archivo.unlink()  # Eliminar el archivo
-                    logger.info("Archivo %s eliminado correctamente")
+                    logger.info("Archivo %s eliminado correctamente", archivo.name)
 
             except ValueError:
                 logger.warning("Error eliminando archivo %s", archivo.name)
@@ -93,6 +93,7 @@ class DespliegueAmbiente(HistoriaUsuario):
         # Notificación dirigida al usuario mediante error controlado
         archivo = Path(ruta_archivo)
         if not archivo.exists():
+            logger.warning("Archivo insumo no encontrado correctamente en la carpeta")
             raise ErrorInsumoNoEncontrado(insumo=archivo.name)
 
         # Después de validar si el insumo fue encontrado, se tiene que validar las hojas
