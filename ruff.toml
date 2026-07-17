@@ -1,5 +1,5 @@
 # Same as Black.
-line-length = 88
+line-length = 92
 target-version = "py311"
 
 [lint]
