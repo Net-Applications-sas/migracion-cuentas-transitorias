@@ -14,6 +14,14 @@ class ErrorRpa(Exception):
     """Excepción base para todos los errores del framework."""
 
 
+class ErrorInicioSesionSAP(ErrorRpa):
+    """Error durante la interacción de inicio de sesión en SAP"""
+
+
+class ErrorCierreSesionSAP(ErrorRpa):
+    """Error durante la interacción y cierre de sesión en SAP"""
+
+
 class ErrorInsumoNoEncontrado(ErrorRpa):
     def __init__(self, insumo: str) -> None:
         super().__init__(
