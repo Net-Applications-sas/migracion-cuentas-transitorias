@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 def configurar_logging(
     auditoria: Path, capturas_pantalla: Path, nivel: TipoLogger = "DEBUG"
 ) -> None:
-    formato = logging.Formatter(
+    formato = FormateadorUnaLinea(
         "%(asctime)s | %(levelname)s | %(name)s: | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
@@ -38,6 +38,14 @@ def configurar_logging(
     raiz.setLevel(nivel)
     raiz.addHandler(manejador_archivo)
     logger.info("Logging configurado con nivel %s", nivel)
+
+
+class FormateadorUnaLinea(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        mensaje = record.getMessage()
+        record.msg = mensaje.replace("\n", " | ").replace("\r", "")
+        record.args = None
+        return super().format(record)
 
 
 class LoggerCaptura(logging.Logger):
@@ -95,9 +103,7 @@ class ManejadorArchivoDiario(logging.FileHandler):
     nombre_equipo: str | None = None
     nombre_usuario: str | None = None
 
-    def __init__(
-        self, directorio_logs: Path, codificacion: str | None = "utf-8"
-    ) -> None:
+    def __init__(self, directorio_logs: Path, codificacion: str | None = "utf-8") -> None:
         self.directorio_logs = directorio_logs
         self.directorio_logs.mkdir(parents=True, exist_ok=True)
         self._fecha_actual = self._hoy
@@ -133,16 +139,3 @@ class ManejadorArchivoDiario(logging.FileHandler):
             self.directorio_logs
             / f"LOG_{self.nombre_equipo}_{self.nombre_usuario}_{fecha}.log"
         )
-
-
-# Utilizado para probar la configuración del logger
-if __name__ == "__main__":
-    raiz = Path("C:\\NetApplications\\migracion-rpa-cuentas-transitorias\\logs")
-    audi = raiz / "logs_auditoria"
-    screen = raiz / "capturas_pantalla"
-    logger_raiz = logging.getLogger()
-
-    configurar_logging(auditoria=audi, capturas_pantalla=screen)
-    logger_prueba = logging.getLogger("__name__")
-    logger_prueba.info("Prueba de logging_config ejecutada correctamente")
-    img = logger_prueba.error("Error")
