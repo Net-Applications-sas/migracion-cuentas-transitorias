@@ -37,12 +37,14 @@ def arranque() -> ContextoApp:
 
     cargador_bd = ConexionBasedatos(configuracion=config_raiz, base_datos=base_datos)
     config = cargador_bd.obtener_base_datos_config()
+    correos_to, correos_cc = cargador_bd.obtener_correos_notificacion()
     logger.info("Configuración cargada correctamente desde la base de datos")
 
     notificador = ServicioNotificacion(
         remitente=RemitenteCorreoEWS(configuracion=config_ews),
         config=config,
-        para=cargador_bd.obtener_correos_notificacion(),
+        para=correos_to,
+        cc=correos_cc,
     )
 
     return ContextoApp(
