@@ -26,7 +26,9 @@ def principal() -> int:
 
     historias_usuario: list[HistoriaUsuario] = [
         DespliegueAmbienteUS(contexto.config, contexto.configuracion_raiz),
-        CargueInsumosDBUS(),
+        CargueInsumosDBUS(
+            contexto.config, contexto.configuracion_raiz, contexto.base_datos
+        ),
         # TODO: agregar más historias de usuario
     ]
     tuberia = Tuberia(

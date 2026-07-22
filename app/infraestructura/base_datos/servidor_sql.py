@@ -23,6 +23,15 @@ class _CursorAdaptador:
     def cerrar(self) -> None:
         self._cursor.close()
 
+    def ejecutar_muchos(self, consulta: str, parametros: list[tuple]) -> None:
+        self._cursor.executemany(consulta, parametros)
+
+    def confirmar(self) -> None:
+        self._cursor.commit()
+
+    def revertir(self) -> None:
+        self._cursor.rollback()
+
 
 class ServidorSQL(PuertoBaseDatos):
     def __init__(self, config_bd: ModeloBaseDatos) -> None:
