@@ -1,10 +1,10 @@
 import logging
 from pathlib import Path
 
-from app.aplicacion.contexto import ContextoApp
 from app.aplicacion.funciones.parametros_config import ConexionBasedatos
 from app.aplicacion.notificaciones.servicio_notificacion import ServicioNotificacion
 from app.dominio.configuracion import Configuracion
+from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.correo import ConfigRemitenteCorreo
 from app.infraestructura.base_datos.servidor_sql import ServidorSQL
 from app.infraestructura.correo.servicio_ews import RemitenteCorreoEWS
