@@ -61,3 +61,10 @@ class ErrorElementoSapNoEncontrado(ErrorRpa):
 class ErrorFlujoTrabajo(ErrorRpa):
     """Fallo de regla de negocio dentro de un flujo de trabajo
     (fallo esperado/manejado, a diferencia de un bug o una caída de infraestructura)."""
+
+
+class ErrorCargueInsumo(ErrorRpa):
+    """docstring for ErrorCargueInsumo."""
+
+    def __init__(self, tabla: str, detalle: str = ""):
+        super().__init__(f"Error al cargar el insumo en la tabla '{tabla}': {detalle}")

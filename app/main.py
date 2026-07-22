@@ -14,8 +14,9 @@ import sys
 
 from app.aplicacion.arranque import arranque
 from app.aplicacion.historias_usuario.us00_despliegue_ambiente import (
-    DespliegueAmbiente,
+    DespliegueAmbienteUS,
 )
+from app.aplicacion.historias_usuario.us01_cargue_insumos_db import CargueInsumosDBUS
 from app.aplicacion.tuberia import Tuberia
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 
@@ -24,7 +25,10 @@ def principal() -> int:
     contexto = arranque()
 
     historias_usuario: list[HistoriaUsuario] = [
-        DespliegueAmbiente(contexto.config, contexto.configuracion_raiz)
+        DespliegueAmbienteUS(contexto.config, contexto.configuracion_raiz),
+        CargueInsumosDBUS(
+            contexto.config, contexto.configuracion_raiz, contexto.base_datos
+        ),
         # TODO: agregar más historias de usuario
     ]
     tuberia = Tuberia(

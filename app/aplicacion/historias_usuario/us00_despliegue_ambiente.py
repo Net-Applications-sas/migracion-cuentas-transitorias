@@ -16,7 +16,7 @@ from app.libreria.excepciones import (
 logger = logging.getLogger(__name__)
 
 
-class DespliegueAmbiente(HistoriaUsuario):
+class DespliegueAmbienteUS(HistoriaUsuario):
     def __init__(self, config: ConfiguracionApp, config_raiz: Configuracion) -> None:
         self._config = config
         self._config_raiz = config_raiz
@@ -27,11 +27,7 @@ class DespliegueAmbiente(HistoriaUsuario):
         # Carpetas locales de ejecución
         root = self._config.FOLDER_LOCAL
         temp = f"{root}\\{self._config.RUTA_TEMPORALES}"
-        carpetas_a_crear: tuple = (
-            temp,
-            self._config.RUTA_INPUT,
-            self._config.RUTA_OUTPUT,
-        )
+        carpetas_a_crear: tuple = (temp, self._config.RUTA_INPUT, self._config.RUTA_OUTPUT)
         # Crea la carpetas necesarias para la ejecución
         self._crear_carpetas(carpetas_a_crear)
 
@@ -97,7 +93,7 @@ class DespliegueAmbiente(HistoriaUsuario):
             raise ErrorInsumoNoEncontrado(insumo=archivo.name)
 
         # Después de validar si el insumo fue encontrado, se tiene que validar las hojas
-        hojas_faltantes = DespliegueAmbiente._validar_hojas_faltantes_insumo(
+        hojas_faltantes = DespliegueAmbienteUS._validar_hojas_faltantes_insumo(
             archivo=pd.ExcelFile(ruta_archivo, engine="openpyxl"), hojas=hojas
         )
 
@@ -107,7 +103,7 @@ class DespliegueAmbiente(HistoriaUsuario):
 
     @staticmethod
     def _depurar_elementos_temporales():
-        # TODO: validar la necesidad de la implementación de esta función
+        # todo: validar la necesidad de la implementación de esta función
         ...
 
     @staticmethod
