@@ -8,6 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.dominio.entidades.base_datos import ModeloBaseDatos
 from app.dominio.entidades.correo import ConfigRemitenteCorreo
+from app.dominio.entidades.sap import CredencialesSap
 
 _VALORES_VERDADEROS = {"true", "1", "si", "sí", "yes"}
 _VALORES_FALSOS = {"false", "0", "no"}
@@ -97,6 +98,7 @@ class Configuracion(BaseSettings):
     base_datos: ModeloBaseDatos
     logs: ConfigLogging
     ews: ConfigRemitenteCorreo
+    sap: CredencialesSap
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", env_nested_delimiter="__"

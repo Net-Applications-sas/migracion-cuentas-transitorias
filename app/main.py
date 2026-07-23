@@ -29,10 +29,10 @@ def principal() -> int:
     historias_usuario: list[HistoriaUsuario] = [
         DespliegueAmbienteUS(ctx.config, ctx.configuracion_raiz),
         CargueInsumosDBUS(ctx.config, ctx.configuracion_raiz, ctx.base_datos),
-        ProgramacionReporteSapUS(),
+        ProgramacionReporteSapUS(config=ctx.configuracion_raiz),
         # TODO: agregar más historias de usuario
     ]
-    tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_ap=ctx)
+    tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
     return tuberia.ejecutar()  # Punto de partida para la ejecución | PIPELINE inicial
 
 

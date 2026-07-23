@@ -12,13 +12,13 @@ class Tuberia:
     inicio, errores y fin del proceso completo.
     """
 
-    def __init__(self, hus_ejecutar: list[HistoriaUsuario], ctx_ap: ContextoApp) -> None:
+    def __init__(self, hus_ejecutar: list[HistoriaUsuario], ctx_app: ContextoApp) -> None:
         self._historias_usuario = hus_ejecutar
-        self._config = ctx_ap.config
-        self._notificador = ctx_ap.notificador
-        self._config_raiz = ctx_ap.configuracion_raiz
-        self._historias_activas = ctx_ap.ctx_ejecucion.historias_activas
-        self._base_datos = ctx_ap.base_datos
+        self._config = ctx_app.config
+        self._notificador = ctx_app.notificador
+        self._config_raiz = ctx_app.configuracion_raiz
+        self._historias_activas = ctx_app.ctx_ejecucion.historias_activas
+        self._base_datos = ctx_app.base_datos
 
     def _actualizar_estado_hu(self, cod_hu: str) -> None:
         cursor = self._base_datos.conectar()
@@ -50,11 +50,11 @@ class Tuberia:
         codigo_salida = 0
 
         for hu in self._historias_usuario:
-            logger.info("Ejecutando historia de usuario: %s", hu.nombre)
             try:
                 # Solo ejecuta las historias de usuario que estan activas
                 # En el caso de la HU00; siempre se debe ejecutar
                 if hu.codigo_hu in self._historias_activas or hu.codigo_hu == "HU00":
+                    logger.info("Ejecutando historia de usuario: %s", hu.nombre)
                     hu.ejecutar()  # Se ejecuta el contenido principal de cada hu
                     # Si la historia de usuario se ejecuta bien, se debe actualizar en la db
                     self._actualizar_estado_hu(cod_hu=hu.codigo_hu)
