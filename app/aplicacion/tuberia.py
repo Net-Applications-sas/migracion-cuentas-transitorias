@@ -1,9 +1,8 @@
 import logging
 
-from app.aplicacion.funciones.parametros_config import ConfiguracionApp
-from app.aplicacion.notificaciones.servicio_notificacion import ServicioNotificacion
-from app.dominio.configuracion import Configuracion
+from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
+from app.libreria.excepciones import ErrorRpa
 
 logger = logging.getLogger(__name__)
 
@@ -13,17 +12,27 @@ class Tuberia:
     inicio, errores y fin del proceso completo.
     """
 
-    def __init__(
-        self,
-        historias_usuario: list[HistoriaUsuario],
-        notificador: ServicioNotificacion,
-        config: ConfiguracionApp,
-        config_raiz: Configuracion,
-    ) -> None:
-        self._config = config
-        self._historias_usuario = historias_usuario
-        self._notificador = notificador
-        self._config_raiz = config_raiz
+    def __init__(self, hus_ejecutar: list[HistoriaUsuario], ctx_ap: ContextoApp) -> None:
+        self._historias_usuario = hus_ejecutar
+        self._config = ctx_ap.config
+        self._notificador = ctx_ap.notificador
+        self._config_raiz = ctx_ap.configuracion_raiz
+        self._historias_activas = ctx_ap.ctx_ejecucion.historias_activas
+        self._base_datos = ctx_ap.base_datos
+
+    def _actualizar_estado_hu(self, cod_hu: str) -> None:
+        cursor = self._base_datos.conectar()
+        try:
+            query = f"""
+            UPDATE {self._config_raiz.base_datos.esquema}.control_hu 
+            SET estado_actual = 1
+            WHERE codigo_hu = ? 
+            """
+            cursor.ejecutar(consulta=query, parametros=(cod_hu,))
+            cursor.confirmar()
+        except Exception as exc:
+            logger.exception("No se pudo actualiza el estado de la historia %s", cod_hu, str(exc))
+            raise ErrorRpa from exc
 
     def ejecutar(self) -> int:
         # Mensaje necesario para tracking de resultados
@@ -43,7 +52,12 @@ class Tuberia:
         for hu in self._historias_usuario:
             logger.info("Ejecutando historia de usuario: %s", hu.nombre)
             try:
-                hu.ejecutar()  # Se ejecuta el contenido principal de cada hu
+                # Solo ejecuta las historias de usuario que estan activas
+                # En el caso de la HU00; siempre se debe ejecutar
+                if hu.codigo_hu in self._historias_activas or hu.codigo_hu == "HU00":
+                    hu.ejecutar()  # Se ejecuta el contenido principal de cada hu
+                    # Si la historia de usuario se ejecuta bien, se debe actualizar en la db
+                    self._actualizar_estado_hu(cod_hu=hu.codigo_hu)
             except Exception as exc:
                 logger.error("Error en la historia de usuario '%s'", hu.nombre)
                 logger.error("Mensaje de error %s", str(exc))

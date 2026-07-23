@@ -32,6 +32,7 @@ class CargueInsumosDBUS(HistoriaUsuario):
         "CORREOS": "correos",
         # todo: agregar más mapeos dependiendo de las hojas de excel y las tablas
     }
+    codigo_hu = "HU01"
 
     def __init__(
         self, config: ConfiguracionApp, config_raiz: Configuracion, db: PuertoBaseDatos
