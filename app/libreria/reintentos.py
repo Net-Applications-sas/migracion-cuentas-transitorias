@@ -5,8 +5,6 @@ implícita de "reintentar en error" de AA, en lugar de una casilla
 oculta en las propiedades de una acción grabada.
 """
 
-from __future__ import annotations
-
 import functools
 import logging
 import time
@@ -17,9 +15,7 @@ logger = logging.getLogger(__name__)
 T = TypeVar("T")
 
 
-def reintentar(
-    veces: int = 3, segundos_espera: float = 2.0, excepciones: tuple = (Exception,)
-):
+def reintentar(veces: int = 3, segundos_espera: float = 2.0, excepciones: tuple = (Exception,)):
     """Reintenta la función decorada hasta `veces` intentos, esperando
     `segundos_espera` entre cada uno, capturando solo las `excepciones` indicadas."""
 
@@ -28,19 +24,17 @@ def reintentar(
         def wrapper(*args, **kwargs) -> T:
             ultima_exc: Exception | None = None
             for intento in range(1, veces + 1):
+                logger.info("Intento %s/%s para %s", intento, veces, func.__name__)
                 try:
                     return func(*args, **kwargs)
                 except excepciones as exc:
                     ultima_exc = exc
                     logger.warning(
-                        "Intento %s/%s falló para %s: %s",
-                        intento,
-                        veces,
-                        func.__name__,
-                        exc,
+                        "Intento %s/%s falló para %s: %s", intento, veces, func.__name__, exc
                     )
                     if intento < veces:
                         time.sleep(segundos_espera)
+            # Necesario para no tener error si se llega a lanzar None
             assert ultima_exc is not None
             raise ultima_exc
 
