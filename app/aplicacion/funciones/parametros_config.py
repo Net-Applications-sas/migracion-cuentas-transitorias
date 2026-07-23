@@ -10,7 +10,7 @@ import logging
 
 from pydantic import ValidationError
 
-from app.dominio.configuracion import Configuracion, ConfiguracionApp
+from app.dominio.configuracion import ConfiguracionApp, ConfiguracionRoot
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 
 logger = logging.getLogger(__name__)
@@ -21,7 +21,7 @@ class ConexionBasedatos:
     `parametros` de la base de datos y los expone como una instancia
     tipada y validada de `ConfiguracionApp`."""
 
-    def __init__(self, configuracion: Configuracion, base_datos: PuertoBaseDatos) -> None:
+    def __init__(self, configuracion: ConfiguracionRoot, base_datos: PuertoBaseDatos) -> None:
         self.__db = configuracion.base_datos
         self.__base_datos = base_datos
 
@@ -49,11 +49,17 @@ class ConexionBasedatos:
         logger.info("Cantidad de correos para copia en notificación: %s", len(correos_cc))
         return correos_to, correos_cc
 
-    def obtener_base_datos_config(self) -> ConfiguracionApp:
+    def obtener_base_datos_config(self, config_raiz: ConfiguracionRoot) -> ConfiguracionApp:
         """Consulta la tabla `parametros` y construye un `ConfiguracionApp`
         validado. Lanza `ValueError` con un mensaje claro si faltan
         parámetros requeridos o si algún valor no se puede convertir
         al tipo declarado en `ConfiguracionApp`.
+
+        Parámetros
+        ----------
+        config_raiz : ConfiguracionRoot
+            Configuración raíz cargada desde `.env` (se inyecta como
+            campo ``root`` en el modelo).
         """
         consulta = f"SELECT nombre, valor FROM {self.__db.esquema}.parametros"
 
@@ -64,7 +70,7 @@ class ConexionBasedatos:
             logger.exception("No se encontraron parámetros de configuración en la db")
             raise ValueError("No se encontraron parámetros de configuración en la db.")
 
-        config_bruto: dict[str, str] = {}
+        config_bruto: dict[str, str | ConfiguracionRoot] = {}
         for raw_row in rows:
             nombre, valor = str(raw_row[0]), str(raw_row[1])
 
@@ -73,6 +79,9 @@ class ConexionBasedatos:
                 continue
 
             config_bruto[nombre] = valor
+
+        # Inyecta la configuración raíz (.env) dentro del modelo
+        config_bruto["root"] = config_raiz
 
         try:
             config = ConfiguracionApp.model_validate(config_bruto)
