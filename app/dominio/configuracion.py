@@ -14,10 +14,28 @@ _VALORES_VERDADEROS = {"true", "1", "si", "sí", "yes"}
 _VALORES_FALSOS = {"false", "0", "no"}
 
 
+@dataclass(frozen=True, slots=True)
+class ConfigLogging:
+    carpeta_raiz: str
+    mensaje_inicio: str
+    mensaje_final: str
+
+
+class ConfiguracionRoot(BaseSettings):
+    base_datos: ModeloBaseDatos
+    logs: ConfigLogging
+    ews: ConfigRemitenteCorreo
+    sap: CredencialesSap
+
+    model_config = SettingsConfigDict(
+        env_file=".env", env_file_encoding="utf-8", env_nested_delimiter="__"
+    )
+
+
 class ConfiguracionApp(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
-
-    # Inicio configuración de parametros para casting desde la base de datos
+    root: ConfiguracionRoot
+    ### Inicio configuración de parametros para casting desde la base de datos ###
     CANTIDAD_INTENTOS: int
     DELAY_ALTO: int
     DELAY_BAJO: int
@@ -38,7 +56,7 @@ class ConfiguracionApp(BaseModel):
     RUTA_INPUT: str
     RUTA_OUTPUT: str
     NOMBRE_INSUMO: str
-    # Fin configuración de parametros para casting desde la base de datos
+    ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
     @classmethod
@@ -85,21 +103,3 @@ class ConfiguracionApp(BaseModel):
     @staticmethod
     def _a_lista(valor: str) -> list[str]:
         return [item.strip() for item in valor.split("|") if item.strip()]
-
-
-@dataclass(frozen=True, slots=True)
-class ConfigLogging:
-    carpeta_raiz: str
-    mensaje_inicio: str
-    mensaje_final: str
-
-
-class Configuracion(BaseSettings):
-    base_datos: ModeloBaseDatos
-    logs: ConfigLogging
-    ews: ConfigRemitenteCorreo
-    sap: CredencialesSap
-
-    model_config = SettingsConfigDict(
-        env_file=".env", env_file_encoding="utf-8", env_nested_delimiter="__"
-    )
