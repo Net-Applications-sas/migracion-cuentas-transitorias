@@ -28,7 +28,7 @@ def principal() -> int:
         DespliegueAmbienteUS(config=ctx.configuracion),
         CargueInsumosDBUS(config=ctx.configuracion, db=ctx.basedatos),
         ProgramacionReporteSapUS(config=ctx.configuracion),
-        # TODO: agregar más historias de usuario
+        # todo: agregar más historias de usuario
     ]
     tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
     return tuberia.ejecutar()  # Punto de partida para la ejecución | PIPELINE inicial

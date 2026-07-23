@@ -10,22 +10,18 @@ class ProgramacionReporteSapUS(HistoriaUsuario):
     codigo_hu = "HU02"
 
     def __init__(self, config: ConfiguracionApp) -> None:
-        self._config = config.root
+        self._config = config
 
     @reintentar(veces=5)  # intenta hasta `veces`
     def _obtener_sesion_sap(self) -> SesionSap:
-        # Iniciar sesión en SAP.
-        sap_logon = SapGuiScriptingAdapter(
-            # todo: dinamizar la ruta del ejecutable de sap
-            # todo: unir los dos contexto de configuración de la aplicación
-            ruta_local_sap=r"C:\Program Files (x86)\SAP\FrontEnd\SapGui\saplogon.exe",
-        )
+        sap_logon = SapGuiScriptingAdapter(ruta_local_sap=self._config.EJECUTABLE_SAP)
         credenciales_sap = CredencialesSap(
-            nombre_conexion=self._config.sap.nombre_conexion,
-            cliente=self._config.sap.cliente,
-            usuario=self._config.sap.usuario,
-            contrasena=self._config.sap.contrasena,
+            nombre_conexion=self._config.root.sap.nombre_conexion,
+            cliente=self._config.root.sap.cliente,
+            usuario=self._config.root.sap.usuario,
+            contrasena=self._config.root.sap.contrasena,
         )
+        # Iniciar sesión en SAP usando SAPGUIScripting.
         return LoginSapFuncion(conector=sap_logon).ejecutar(credenciales=credenciales_sap)
 
     def ejecutar(self) -> None:
