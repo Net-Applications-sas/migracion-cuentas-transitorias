@@ -7,8 +7,14 @@ from app.dominio.puertos.base_datos import PuertoBaseDatos
 
 
 @dataclass(frozen=True)
+class ContextoEjecucion:
+    historias_activas: list[str]
+
+
+@dataclass(frozen=True)
 class ContextoApp:
     configuracion_raiz: Configuracion
     base_datos: PuertoBaseDatos
     notificador: ServicioNotificacion
     config: ConfiguracionApp
+    ctx_ejecucion: ContextoEjecucion
