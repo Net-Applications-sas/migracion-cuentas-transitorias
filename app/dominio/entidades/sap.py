@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Any, Protocol
 
 
 @dataclass(frozen=True)
@@ -10,8 +11,13 @@ class CredencialesSap:
     lenguaje: str = "ES"
 
 
+class SapProtocoloSesion(Protocol):
+    def findById(self, id: str) -> Any: ...
+
+
 @dataclass
 class SesionSap:
+    sesion_com
     esta_conectado: bool
     pid: int  # PID del proceso activo
     id_sesion: str | None = None

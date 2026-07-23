@@ -5,14 +5,20 @@ from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 from app.infraestructura.erp.sap_logon import SapGuiScriptingAdapter
 from app.libreria.reintentos import reintentar
 
+cantidad_intentos = 3  # Se dejan 3 intentos por defecto, pero se reasigna con valor de db
+
 
 class ProgramacionReporteSapUS(HistoriaUsuario):
     codigo_hu = "HU02"
 
     def __init__(self, config: ConfiguracionApp) -> None:
         self._config = config
+        global cantidad_intentos
+        cantidad_intentos = self._config.CANTIDAD_INTENTOS
 
-    @reintentar(veces=5)  # intenta hasta `veces`
+        # Generar un ticket asociado a la generación de reportes en SAP
+
+    @reintentar(veces=cantidad_intentos)  # intenta hasta `veces`
     def _obtener_sesion_sap(self) -> SesionSap:
         sap_logon = SapGuiScriptingAdapter(ruta_local_sap=self._config.EJECUTABLE_SAP)
         credenciales_sap = CredencialesSap(

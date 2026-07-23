@@ -8,9 +8,7 @@ class LoginSapFuncion:
 
     def ejecutar(self, credenciales: CredencialesSap) -> SesionSap:
         if not credenciales.usuario or not credenciales.contrasena:
-            raise ValueError(
-                "El usuario de SAP o la contraseña no cumple con lo requerido"
-            )
+            raise ValueError("El usuario de SAP o la contraseña no cumple con lo requerido")
 
         sesion = self._conector.login(credenciales)
         if not sesion.esta_conectado:
