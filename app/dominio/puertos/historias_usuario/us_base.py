@@ -6,6 +6,8 @@ class HistoriaUsuario(ABC):
     poder ser ejecutada por la Tuberia principal.
     """
 
+    codigo_hu: str
+
     # Nombre usado en los logs y las notificaciones de error
     @property
     def nombre(self) -> str:

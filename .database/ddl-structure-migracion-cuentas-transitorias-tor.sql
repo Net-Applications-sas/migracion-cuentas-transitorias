@@ -34,10 +34,9 @@ CREATE TABLE RPA_QA.mig_cuentas_transitorias.correos(
 CREATE TABLE RPA_QA.mig_cuentas_transitorias.control_hu (
     codigo_hu 				VARCHAR(50)PRIMARY KEY,
     fecha_creacion 			DATETIME NOT NULL DEFAULT GETDATE(),
+    estado_ejecucion		BIT NOT NULL DEFAULT 1, -- Necesario para validar si hay que ejecutar (1=activo, 0=inactivo)
     fecha_modificacion 		DATETIME NULL, -- Se actualiza automaticamente con un trigger
-    estado_actual 			INT NOT NULL DEFAULT 0, -- Representa la ejecución actual (1=completado, 0=pendiente/error)
-    estado_ejecucion		INT NOT NULL DEFAULT 1, -- Necesario para validar si hay que ejecutar (1=activo, 0=inactivo)
-    reintentos 				INT NULL,
+    estado_actual 			BIT NOT NULL DEFAULT 0, -- Representa la ejecución actual (1=completado, 0=pendiente/error)
     observaciones 			VARCHAR(500) NULL,
     -- Agregar constraints
     CONSTRAINT chk_estado_actual CHECK (estado_actual IN (1, 0)),
@@ -53,28 +52,16 @@ CREATE TABLE RPA_QA.mig_cuentas_transitorias.ticket_insumo (
 	fecha_modificacion 		DATETIME NULL, -- Se genera un trigger para actualizacion automatica
 	fecha_fin 				DATETIME NULL,
 	maquina 				VARCHAR(100) NOT NULL,
-	estado 					INT NOT NULL,
+	estado 					BIT NOT NULL,
 	observaciones 			VARCHAR(100) NOT NULL,
-	cantidad_reintentos 	INT DEFAULT 1,
-	id_tabla            	VARCHAR(50) NULL,
-    origen              	VARCHAR(50) NULL,
-    numero_pedido        	VARCHAR(50) NULL,
-    punto_venta          	VARCHAR(50) NULL,
-    codigo              	VARCHAR(50) NULL,
-    nombre_punto         	VARCHAR(100) NULL,
-    tipo_movimiento      	VARCHAR(50) NULL,
-    fecha               	DATETIME NULL,
-    planilla            	VARCHAR(50) NULL,
-    cliente             	VARCHAR(100) NULL,
-    saldo_anterior 			DECIMAL(18,2) NULL,
-    valor_total		        DECIMAL(18,2) NULL,
-    total_ingresos       	DECIMAL(18,2) NULL,
-    saldo_final          	DECIMAL(18,2) NULL,
-    estado_movimiento	    VARCHAR(50) NULL,   -- renombrado desde Estado1
-    detalles_movimiento 	VARCHAR(500) NULL, -- renombrado desde Observacion
-    fecha_coleccion    		DATETIME NULL,
-    ciudad              	VARCHAR(100) NULL,
-	
+	cantidad_reintentos 	INT NULL DEFAULT 1,
+	revision_usuario    	VARCHAR NULL (100),
+    tipo_reporte        	VARCHAR NULL (50),
+    fecha_reporte       	DATETIME NULL,
+    cierre              	BIT NULL, -- 1= True, 0=False
+    fecha_programacion  	DATETIME NULL,
+    hora_programacion   	TIME(0) NULL
+
 	-- Adición de constraints
 	CONSTRAINT fk_codigo_hu FOREIGN KEY(codigo_hu)
 		REFERENCES RPA_QA.mig_cuentas_transitorias.control_hu(codigo_hu)

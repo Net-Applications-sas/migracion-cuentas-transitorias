@@ -6,7 +6,6 @@ from pathlib import Path
 import pandas as pd
 
 from app.aplicacion.funciones.parametros_config import ConfiguracionApp
-from app.dominio.configuracion import Configuracion
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 from app.libreria.excepciones import (
     ErrorHojasFaltanteEnArchivoInsumo,
@@ -17,9 +16,10 @@ logger = logging.getLogger(__name__)
 
 
 class DespliegueAmbienteUS(HistoriaUsuario):
-    def __init__(self, config: ConfiguracionApp, config_raiz: Configuracion) -> None:
+    codigo_hu = "HU00"
+
+    def __init__(self, config: ConfiguracionApp) -> None:
         self._config = config
-        self._config_raiz = config_raiz
 
     def ejecutar(self) -> None:
         logger.info("Iniciando ejecución %s", self.nombre)
@@ -33,15 +33,13 @@ class DespliegueAmbienteUS(HistoriaUsuario):
 
         if self._config.DEPURAR_LOGS:  # Se activa unicamente con la bandera
             self._depurar_logs(
-                carpeta_logs=Path(self._config_raiz.logs.carpeta_raiz),
+                carpeta_logs=Path(self._config.root.logs.carpeta_raiz),
                 dias_permanencia=self._config.TIEMPO_DIAS_DEPURAR_LOG,
             )
 
         # Validar el archivo de insumo inicial
         archivo_insumo = f"{self._config.RUTA_INPUT}\\{self._config.NOMBRE_INSUMO}.xlsx"
-        self._archivo_configuracion(
-            ruta_archivo=archivo_insumo, hojas=self._config.HOJAS_INSUMO
-        )
+        self._archivo_configuracion(ruta_archivo=archivo_insumo, hojas=self._config.HOJAS_INSUMO)
 
         logger.info("Fin ejecución %s", self.nombre)
 
@@ -68,8 +66,7 @@ class DespliegueAmbienteUS(HistoriaUsuario):
             match = patron.search(string=archivo.stem)
             if not match:
                 logger.info(
-                    "El archivo %s no cumple con el patrón de depuración esperado",
-                    archivo.name,
+                    "El archivo %s no cumple con el patrón de depuración esperado", archivo.name
                 )
                 continue
 
@@ -107,9 +104,7 @@ class DespliegueAmbienteUS(HistoriaUsuario):
         ...
 
     @staticmethod
-    def _validar_hojas_faltantes_insumo(
-        archivo: pd.ExcelFile, hojas: list[str]
-    ) -> list[str]:
+    def _validar_hojas_faltantes_insumo(archivo: pd.ExcelFile, hojas: list[str]) -> list[str]:
         # Validar las hojas faltantes en el archivo insumo
         # Si las hojas están incompletas se debe notificar por email
         # Notificación incluye el nombre de hojas faltantes y nombre insumo
