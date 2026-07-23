@@ -14,17 +14,16 @@ class Tuberia:
 
     def __init__(self, hus_ejecutar: list[HistoriaUsuario], ctx_app: ContextoApp) -> None:
         self._historias_usuario = hus_ejecutar
-        self._config = ctx_app.config
+        self._config = ctx_app.configuracion
         self._notificador = ctx_app.notificador
-        self._config_raiz = ctx_app.configuracion_raiz
         self._historias_activas = ctx_app.ctx_ejecucion.historias_activas
-        self._base_datos = ctx_app.base_datos
+        self._base_datos = ctx_app.basedatos
 
     def _actualizar_estado_hu(self, cod_hu: str) -> None:
         cursor = self._base_datos.conectar()
         try:
             query = f"""
-            UPDATE {self._config_raiz.base_datos.esquema}.control_hu 
+            UPDATE {self._config.root.base_datos.esquema}.control_hu 
             SET estado_actual = 1
             WHERE codigo_hu = ? 
             """
@@ -36,7 +35,8 @@ class Tuberia:
 
     def ejecutar(self) -> int:
         # Mensaje necesario para tracking de resultados
-        logger.info(self._config_raiz.logs.mensaje_inicio)
+        logger.info(self._config.root.logs.mensaje_inicio)
+        # todo: activar notificación de inicio de ejecución
         # self._notificador.notificar(
         #     asunto=str(self._config.NOTIFICACION_INICIO),
         #     detalles=(
@@ -73,6 +73,7 @@ class Tuberia:
                 codigo_salida = 1
                 break
 
+        # todo: activar notificación de finalización
         # self._notificador.notificar(
         #     asunto=str(self._config.NOTIFICACION_FIN),
         #     detalles=(
@@ -82,6 +83,6 @@ class Tuberia:
         #     ),
         #     estado="completado",
         # )
-        logger.info(self._config_raiz.logs.mensaje_final)
+        logger.info(self._config.root.logs.mensaje_final)
 
         return codigo_salida

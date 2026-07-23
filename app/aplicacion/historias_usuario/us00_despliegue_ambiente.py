@@ -6,7 +6,6 @@ from pathlib import Path
 import pandas as pd
 
 from app.aplicacion.funciones.parametros_config import ConfiguracionApp
-from app.dominio.configuracion import Configuracion
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 from app.libreria.excepciones import (
     ErrorHojasFaltanteEnArchivoInsumo,
@@ -19,9 +18,8 @@ logger = logging.getLogger(__name__)
 class DespliegueAmbienteUS(HistoriaUsuario):
     codigo_hu = "HU00"
 
-    def __init__(self, config: ConfiguracionApp, config_raiz: Configuracion) -> None:
+    def __init__(self, config: ConfiguracionApp) -> None:
         self._config = config
-        self._config_raiz = config_raiz
 
     def ejecutar(self) -> None:
         logger.info("Iniciando ejecución %s", self.nombre)
@@ -35,7 +33,7 @@ class DespliegueAmbienteUS(HistoriaUsuario):
 
         if self._config.DEPURAR_LOGS:  # Se activa unicamente con la bandera
             self._depurar_logs(
-                carpeta_logs=Path(self._config_raiz.logs.carpeta_raiz),
+                carpeta_logs=Path(self._config.root.logs.carpeta_raiz),
                 dias_permanencia=self._config.TIEMPO_DIAS_DEPURAR_LOG,
             )
 

@@ -14,7 +14,7 @@ import logging
 
 import pandas as pd
 
-from app.dominio.configuracion import Configuracion, ConfiguracionApp
+from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.insumos import TablaInsumo
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
@@ -34,19 +34,16 @@ class CargueInsumosDBUS(HistoriaUsuario):
     }
     codigo_hu = "HU01"
 
-    def __init__(
-        self, config: ConfiguracionApp, config_raiz: Configuracion, db: PuertoBaseDatos
-    ):
+    def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos):
         self._config = config
-        self._config_raiz = config_raiz
-        self._base_datos = db
+        self._basedatos = db
 
     def ejecutar(self) -> None:
         self._actualizar_insumos_basedatos()
 
     def _actualizar_insumos_basedatos(self) -> None:
         ruta = f"{self._config.RUTA_INPUT}\\{self._config.NOMBRE_INSUMO}.xlsx"
-        esquema = self._config_raiz.base_datos.esquema
+        esquema = self._config.root.base_datos.esquema
 
         # Iterar todas las hojas permitidas para realizar el mapeo de información
         for hoja in self._MAPEO_HOJA_A_TABLA:
@@ -59,7 +56,7 @@ class CargueInsumosDBUS(HistoriaUsuario):
             df = pd.read_excel(ruta, sheet_name=hoja)
             tabla = TablaInsumo.desde_dataframe(hoja=nombre_tabla, df=df)
 
-            cursor = self._base_datos.conectar()
+            cursor = self._basedatos.conectar()
             try:
                 cursor.ejecutar(f"TRUNCATE TABLE {esquema}.{nombre_tabla}")
                 if tabla.filas:
@@ -72,16 +69,11 @@ class CargueInsumosDBUS(HistoriaUsuario):
                 # Ya que se podría quedar sin información
                 cursor.confirmar()
                 logger.info(
-                    "Hoja '%s' cargada: %d filas en '%s'",
-                    hoja,
-                    len(tabla.filas),
-                    nombre_tabla,
+                    "Hoja '%s' cargada: %d filas en '%s'", hoja, len(tabla.filas), nombre_tabla
                 )
             except Exception as exc:
                 cursor.revertir()
-                logger.exception(
-                    "Error cargando hoja '%s' en tabla '%s'", hoja, nombre_tabla
-                )
+                logger.exception("Error cargando hoja '%s' en tabla '%s'", hoja, nombre_tabla)
                 raise ErrorCargueInsumo(tabla=nombre_tabla, detalle=f"hoja={hoja}") from exc
             finally:
                 cursor.cerrar()

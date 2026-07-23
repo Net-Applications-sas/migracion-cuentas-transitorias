@@ -3,7 +3,7 @@ from pathlib import Path
 
 from app.aplicacion.funciones.parametros_config import ConexionBasedatos
 from app.aplicacion.notificaciones.servicio_notificacion import ServicioNotificacion
-from app.dominio.configuracion import Configuracion
+from app.dominio.configuracion import ConfiguracionRoot
 from app.dominio.entidades.contexto import ContextoApp, ContextoEjecucion
 from app.dominio.entidades.correo import ConfigRemitenteCorreo
 from app.dominio.puertos.base_datos import PuertoBaseDatos
@@ -21,10 +21,10 @@ class ArranqueBot:
         logger.info("Iniciando arranque del asistente digital")
 
         try:
-            config_raiz = Configuracion()  # type: ignore - configuración de entorno
+            config_raiz = ConfiguracionRoot()  # type: ignore - configuración de entorno
             base_datos = ServidorSQL(config_bd=config_raiz.base_datos)
             cargador_bd = ConexionBasedatos(config_raiz, base_datos=base_datos)
-            config = cargador_bd.obtener_base_datos_config()
+            config = cargador_bd.obtener_base_datos_config(config_raiz=config_raiz)
 
             raiz_logs = Path(config_raiz.logs.carpeta_raiz)
             configurar_logging(raiz_logs / "logs_auditoria", raiz_logs / "capturas_pantalla")
@@ -33,7 +33,7 @@ class ArranqueBot:
             ctx_ejecucion = cls._configurar_ejecución(base_datos, config_raiz.base_datos.esquema)
 
             # Contexto dinamico dependiendo de la ejecución/re-ejecución actual
-            contexto = ContextoApp(config_raiz, base_datos, notificador, config, ctx_ejecucion)
+            contexto = ContextoApp(config, base_datos, notificador, ctx_ejecucion)
         except Exception:
             logger.exception("Fallo durante el arranque del asistente digital")
             raise
@@ -43,7 +43,7 @@ class ArranqueBot:
 
     @staticmethod
     def _configurar_correo(
-        config_raiz: Configuracion, cargador_bd: ConexionBasedatos, config
+        config_raiz: ConfiguracionRoot, cargador_bd: ConexionBasedatos, config
     ) -> ServicioNotificacion:
         config_ews = ConfigRemitenteCorreo(
             id_cliente=config_raiz.ews.id_cliente,
