@@ -6,16 +6,11 @@ import win32com.client
 from win32com.client import CDispatch
 
 from app.dominio.entidades.sap import CredencialesSap, SesionSap
-from app.dominio.puertos.sap import SapConectorPuerto, SapInteraccionesPuerto
+from app.dominio.puertos.sap import SapConectorPuerto
 from app.libreria.excepciones import ErrorCierreSesionSAP, ErrorInicioSesionSAP
 from app.libreria.utils import obtener_proceso, terminar_proceso
 
 logger = logging.getLogger(__name__)
-
-
-class SapInteraccionesAdapert(SapInteraccionesPuerto):
-    def __init__(self, sesion: ) -> None:
-        super().__init__()
 
 
 class SapGuiScriptingAdapter(SapConectorPuerto):
@@ -76,7 +71,7 @@ class SapGuiScriptingAdapter(SapConectorPuerto):
             self._sesion_com = sesion
             self._id_sesion = str(id(sesion))
 
-        return SesionSap(sesion or False, pid, self._id_sesion)
+        return SesionSap(sesion, sesion or False, pid, self._id_sesion)
 
     def logout(self, sesion: SesionSap) -> None:
         # Obtener la sesion activa reciente

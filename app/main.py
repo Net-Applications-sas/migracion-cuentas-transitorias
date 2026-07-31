@@ -27,7 +27,7 @@ def principal() -> int:
     historias_usuario: list[HistoriaUsuario] = [
         DespliegueAmbienteUS(config=ctx.configuracion),
         CargueInsumosDBUS(config=ctx.configuracion, db=ctx.basedatos),
-        ProgramacionReporteSapUS(config=ctx.configuracion),
+        ProgramacionReporteSapUS(config=ctx.configuracion, id_ticket="1"),
         # todo: agregar más historias de usuario
     ]
     tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)

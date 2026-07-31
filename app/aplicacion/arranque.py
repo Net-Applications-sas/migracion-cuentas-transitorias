@@ -30,10 +30,12 @@ class ArranqueBot:
             configurar_logging(raiz_logs / "logs_auditoria", raiz_logs / "capturas_pantalla")
 
             notificador = cls._configurar_correo(config_raiz, cargador_bd, config)
-            ctx_ejecucion = cls._configurar_ejecución(base_datos, config_raiz.base_datos.esquema)
+            hu_activas = cls._obtener_historias_activas(base_datos, config_raiz.base_datos.esquema)
 
             # Contexto dinamico dependiendo de la ejecución/re-ejecución actual
-            contexto = ContextoApp(config, base_datos, notificador, ctx_ejecucion)
+            contexto = ContextoApp(
+                config, base_datos, notificador, ContextoEjecucion(hu_activas, "1")
+            )
         except Exception:
             logger.exception("Fallo durante el arranque del asistente digital")
             raise
@@ -57,7 +59,20 @@ class ArranqueBot:
         return ServicioNotificacion(RemitenteCorreoEWS(config_ews), config, correos_to, correos_cc)
 
     @staticmethod
-    def _configurar_ejecución(db: PuertoBaseDatos, esquema: str) -> ContextoEjecucion:
+    def _obtener_ticket_insumo(db: PuertoBaseDatos, esquema: str) -> str:
+        try:
+            logger.info("Obteniendo el ticket de insumo activo")
+            query = f"SELECT id_ticket FROM {esquema}.ticket_insumo WHERE estado NOT IN (?,?)"
+            resultado = db.seleccionar(consulta=query, parametros=("100", "99"))
+            print(resultado)
+            # todo: validar el resultado de la consulta a la tabla ticket insumo
+            # todo: si no existe ticket activo se genera uno nuevo
+        except Exception as exc:
+            logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
+            raise ErrorRpa("Error realizando la obtención de historias de usuario activas") from exc
+
+    @staticmethod
+    def _obtener_historias_activas(db: PuertoBaseDatos, esquema: str) -> list[str]:
         # Consulta el estado actual de las historias de usuario activas
         try:
             logger.info("Realizando consulta de historias de usuario activas")
@@ -71,8 +86,8 @@ class ArranqueBot:
             # Estado ejecucion 1 = Historia de usuario activa
             # Estado ejecución 0 = Historia de usuario desactivada
             resultado = db.seleccionar(consulta=query, parametros=(0, 1))
-            historias_activas = [str(row[0]) for row in (resultado or [])]
-            return ContextoEjecucion(historias_activas)
+            historias_activas = [str(row[0]) for row in (resultado or [])]  # Necesario para control
+            return historias_activas
         except Exception as exc:
-            logger.exception("Error realizando la consulta %s", exc)
+            logger.exception("Error realizando la consulta de historias de usuario activas %s", exc)
             raise ErrorRpa("Error realizando la obtención de historias de usuario activas") from exc
