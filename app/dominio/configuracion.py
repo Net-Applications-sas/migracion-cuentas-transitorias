@@ -57,6 +57,8 @@ class ConfiguracionApp(BaseModel):
     RUTA_OUTPUT: str
     NOMBRE_INSUMO: str
     EJECUTABLE_SAP: str
+    TRANSACCION_REPORTE: str
+    CUENTA_MAYOR: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")

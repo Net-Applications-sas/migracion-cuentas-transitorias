@@ -8,6 +8,7 @@ from app.dominio.puertos.base_datos import PuertoBaseDatos
 @dataclass(frozen=True)
 class ContextoEjecucion:
     historias_activas: list[str]
+    id_ticket: str
 
 
 @dataclass(frozen=True)

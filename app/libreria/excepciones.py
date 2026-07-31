@@ -50,12 +50,9 @@ class ErrorRemitenteCorreo(ErrorRpa):
 class ErrorElementoSapNoEncontrado(ErrorRpa):
     """No se pudo localizar un elemento SAP GUI dentro del tiempo esperado."""
 
-    def __init__(self, id_elemento: str, tiempo_espera: float):
+    def __init__(self, id_elemento: str):
         self.id_elemento = id_elemento
-        self.tiempo_espera = tiempo_espera
-        super().__init__(
-            f"Elemento SAP '{id_elemento}' no encontrado tras {tiempo_espera}s"
-        )
+        super().__init__(f"Elemento SAP '{id_elemento}' no encontrado en el DOM principal")
 
 
 class ErrorFlujoTrabajo(ErrorRpa):

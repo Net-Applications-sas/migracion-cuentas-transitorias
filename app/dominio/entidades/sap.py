@@ -17,7 +17,7 @@ class SapProtocoloSesion(Protocol):
 
 @dataclass
 class SesionSap:
-    sesion_com
+    sesion_com: Any
     esta_conectado: bool
     pid: int  # PID del proceso activo
     id_sesion: str | None = None
