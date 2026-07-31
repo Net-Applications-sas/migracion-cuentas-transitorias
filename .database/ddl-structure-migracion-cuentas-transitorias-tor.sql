@@ -23,48 +23,42 @@ CREATE TABLE RPA_QA.mig_cuentas_transitorias.correos(
     correo					NVARCHAR(254) NOT NULL,
     negocio 				NVARCHAR(50) NOT NULL,
     nombre   				NVARCHAR(100) NOT NULL,
-    tipo_notificacion 		VARCHAR(2) NOT NULL DEFAULT 'TO'
     -- Agregar los contraints tabla correos
     CONSTRAINT pk_correos PRIMARY KEY CLUSTERED (correo),
-    CONSTRAINT uq_correo UNIQUE (correo, nombre), -- Todos los correos deben ser unicos
-    CONSTRAINT chk_tipo_notificacion CHECK (tipo_notificacion IN ('TO', 'CC'))
+    CONSTRAINT UQ_Correos_Negocio_DIV_Correo 
+    	UNIQUE (correo, nombre)
 );
 
 -- Tabla de control: obtiene y hace tracking del estado de la ejecución actual para cada HU
 CREATE TABLE RPA_QA.mig_cuentas_transitorias.control_hu (
     codigo_hu 				VARCHAR(50)PRIMARY KEY,
-    fecha_creacion 			DATETIME NOT NULL DEFAULT GETDATE(),
-    estado_ejecucion		BIT NOT NULL DEFAULT 1, -- Necesario para validar si hay que ejecutar (1=activo, 0=inactivo)
+    fecha_creacion 			DATETIME DEFAULT GETDATE(),
     fecha_modificacion 		DATETIME NULL, -- Se actualiza automaticamente con un trigger
-    estado_actual 			BIT NOT NULL DEFAULT 0, -- Representa la ejecución actual (1=completado, 0=pendiente/error)
+    estado 					INT NULL, -- Se realiza constraint para garantizar estados finitos
+    reintentos 				INT NULL,
     observaciones 			VARCHAR(500) NULL,
-    -- Agregar constraints
-    CONSTRAINT chk_estado_actual CHECK (estado_actual IN (1, 0)),
-    CONSTRAINT chk_estado_ejecucion CHECK (estado_ejecucion IN (1, 0))
 );
 
 -- 2) Business table: the actual report/ticket data being processed
---- TODO: pendiente validar componente de uso de esta tabla
 CREATE TABLE RPA_QA.mig_cuentas_transitorias.ticket_insumo (
-	id_ticket 				INT IDENTITY(1, 1) NOT NULL PRIMARY KEY,
-	codigo_hu 				VARCHAR(50)NOT NULL, -- Relacionada con la tabla de control de hu
+	id_ticket 				INT IDENTITY(1, 1) NOT NULL PRIMARY KEY, -- Incrementa de 1 en 1
+	-- codigo_hu 				VARCHAR(50)NOT NULL, -- Relacionada con la tabla de control de hu
 	fecha_insercion 		DATETIME DEFAULT GETDATE(),
 	fecha_modificacion 		DATETIME NULL, -- Se genera un trigger para actualizacion automatica
 	fecha_fin 				DATETIME NULL,
+	estado 					INT NOT NULL,
 	maquina 				VARCHAR(100) NOT NULL,
-	estado 					BIT NOT NULL,
 	observaciones 			VARCHAR(100) NOT NULL,
-	cantidad_reintentos 	INT NULL DEFAULT 1,
-	revision_usuario    	VARCHAR NULL (100),
-    tipo_reporte        	VARCHAR NULL (50),
-    fecha_reporte       	DATETIME NULL,
-    cierre              	BIT NULL, -- 1= True, 0=False
-    fecha_programacion  	DATETIME NULL,
-    hora_programacion   	TIME(0) NULL
+	cantidad_reintentos 	INT DEFAULT 0, -- Se inicia en 0 por si no se alcanza a ejecutar ni una vez
+	revision_usuario 		BIT NOT NULL DEFAULT 1, -- Valor booleano
+	tipo_reporte 			VARCHAR(100) NULL,
+	fecha_reporte           DATETIME NULL,
+	cierre					BIT NOT NULL DEFAULT 0, -- Valor booleano
+	marca_programacion  	DATETIME NULL, -- Formato: yyyy-MM-dd HH:mm:ss
 
 	-- Adición de constraints
-	CONSTRAINT fk_codigo_hu FOREIGN KEY(codigo_hu)
-		REFERENCES RPA_QA.mig_cuentas_transitorias.control_hu(codigo_hu)
+	-- CONSTRAINT fk_codigo_hu FOREIGN KEY(codigo_hu)
+		-- REFERENCES RPA_QA.mig_cuentas_transitorias.control_hu(codigo_hu)
 );
 
 -- CREACIÓN DE PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
@@ -93,7 +87,7 @@ BEGIN
 	SET fecha_modificacion = GETDATE()
 	FROM RPA_QA.mig_cuentas_transitorias.control_hu AS tabla
 	INNER JOIN inserted AS i
-		ON i.codigo_hu = tabla.codigo_hu
+		ON i.cod_hu = tabla.cod_hu
 END;
 
 -- Aplicar las sentencias de selecting en la base de datos
@@ -102,3 +96,4 @@ FROM mig_cuentas_transitorias.parametros ;
 
 
 EXEC sp_rename 'RPA_QA.mig_cuentas_transitorias.control_hu.cod_hu' , 'codigo_hu', 'COLUMN';
+
