@@ -59,7 +59,7 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.ticket_insumo (
 
 -- Tabla de control: obtiene y hace tracking del estado de la ejecución actual para cada HU
 CREATE TABLE RPA_QA.CuentaTransitoriaMig.control_hu (
-    codigo_hu 				NVARCHAR(50)PRIMARY KEY, -- Siempre en mayúscula
+    codigo_hu 				NVARCHAR(50), -- Siempre en mayúscula
     id_ticket 				INT NOT NULL,
     fecha_creacion 			DATETIME DEFAULT GETDATE(),
     fecha_modificacion 		DATETIME NULL, -- Se actualiza automaticamente con un trigger
@@ -69,6 +69,7 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.control_hu (
     observaciones 			NVARCHAR(500) NULL,
     
     -- Agregar constraints tabla control hu
+    CONSTRAINT pk_codigo_hu_id_ticket PRIMARY KEY(codigo_hu, id_ticket),
     CONSTRAINT fk_idticket FOREIGN KEY(id_ticket) 
     	REFERENCES RPA_QA.CuentaTransitoriaMig.ticket_insumo(id_ticket),
     CONSTRAINT chk_contexto_hu CHECK(contexto_hu IS NULL OR ISJSON(contexto_hu) = 1)
