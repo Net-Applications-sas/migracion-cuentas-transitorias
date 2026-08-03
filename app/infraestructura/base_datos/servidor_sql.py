@@ -32,6 +32,10 @@ class _CursorAdaptador:
     def revertir(self) -> None:
         self._cursor.rollback()
 
+    def obtener_una(self) -> tuple | None:
+        row = self._cursor.fetchone()[0]
+        return row if row is not None else None
+
 
 class ServidorSQL(PuertoBaseDatos):
     def __init__(self, config_bd: ModeloBaseDatos) -> None:
@@ -54,9 +58,7 @@ class ServidorSQL(PuertoBaseDatos):
             logger.exception("Error al conectar a la base de datos")
             raise ConnectionError(f"Error al conectar a la base de datos: {e}") from e
 
-    def seleccionar(
-        self, consulta: str, parametros: tuple | None = None
-    ) -> list[tuple] | None:
+    def seleccionar(self, consulta: str, parametros: tuple | None = None) -> list[tuple] | None:
         logger.debug("Ejecutando consulta SQL: %s", consulta)
         cursor = self.conectar()
         try:

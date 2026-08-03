@@ -59,6 +59,7 @@ class ConfiguracionApp(BaseModel):
     EJECUTABLE_SAP: str
     TRANSACCION_REPORTE: str
     CUENTA_MAYOR: str
+    HISTORIAS_ACTIVAS: list[str]
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
