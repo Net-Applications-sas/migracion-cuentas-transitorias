@@ -13,7 +13,7 @@ class _CamposReporte:
     CUENTA_MAYOR = "wnd[0]/usr/ctxtSD_SAKNR-LOW"
 
 
-class ProgramacionReporteSapUS(HistoriaUsuario):
+class ProgramacionReporteSapUS02(HistoriaUsuario):
     codigo_hu = "HU02"
 
     def __init__(self, config: ConfiguracionApp, id_ticket: str) -> None:

@@ -13,9 +13,11 @@ Este punto de entrada tiene únicamente las siguientes responsabilidades
 import sys
 
 from app.aplicacion.arranque import ArranqueBot
-from app.aplicacion.historias_usuario.us00_despliegue_ambiente import DespliegueAmbienteUS
-from app.aplicacion.historias_usuario.us01_cargue_insumos_db import CargueInsumosDBUS
-from app.aplicacion.historias_usuario.us02_programacion_reporte_sap import ProgramacionReporteSapUS
+from app.aplicacion.historias_usuario.us00_despliegue_ambiente import DespliegueAmbienteUS00
+from app.aplicacion.historias_usuario.us01_cargue_insumos_db import CargueInsumosDBUS01
+from app.aplicacion.historias_usuario.us02_programacion_reporte_sap import (
+    ProgramacionReporteSapUS02,
+)
 from app.aplicacion.tuberia import Tuberia
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
@@ -25,9 +27,9 @@ def principal() -> int:
     ctx: ContextoApp = ArranqueBot.arranque()
 
     historias_usuario: list[HistoriaUsuario] = [
-        DespliegueAmbienteUS(config=ctx.configuracion),
-        CargueInsumosDBUS(config=ctx.configuracion, db=ctx.basedatos),
-        ProgramacionReporteSapUS(config=ctx.configuracion, id_ticket="1"),
+        DespliegueAmbienteUS00(config=ctx.configuracion),
+        CargueInsumosDBUS01(config=ctx.configuracion, db=ctx.basedatos),
+        ProgramacionReporteSapUS02(config=ctx.configuracion, id_ticket="1"),
         # todo: agregar más historias de usuario
     ]
     tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)

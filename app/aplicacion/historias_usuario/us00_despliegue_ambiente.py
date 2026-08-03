@@ -15,7 +15,7 @@ from app.libreria.excepciones import (
 logger = logging.getLogger(__name__)
 
 
-class DespliegueAmbienteUS(HistoriaUsuario):
+class DespliegueAmbienteUS00(HistoriaUsuario):
     codigo_hu = "HU00"
 
     def __init__(self, config: ConfiguracionApp) -> None:
@@ -90,7 +90,7 @@ class DespliegueAmbienteUS(HistoriaUsuario):
             raise ErrorInsumoNoEncontrado(insumo=archivo.name)
 
         # Después de validar si el insumo fue encontrado, se tiene que validar las hojas
-        hojas_faltantes = DespliegueAmbienteUS._validar_hojas_faltantes_insumo(
+        hojas_faltantes = DespliegueAmbienteUS00._validar_hojas_faltantes_insumo(
             archivo=pd.ExcelFile(ruta_archivo, engine="openpyxl"), hojas=hojas
         )
 

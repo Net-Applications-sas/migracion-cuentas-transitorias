@@ -23,7 +23,7 @@ from app.libreria.excepciones import ErrorCargueInsumo
 logger = logging.getLogger(__name__)
 
 
-class CargueInsumosDBUS(HistoriaUsuario):
+class CargueInsumosDBUS01(HistoriaUsuario):
     """docstring for CargueInsumosDBUSH."""
 
     # Se realiza el mapeo por el nombre de la hoja en el archivo insumo
@@ -62,8 +62,7 @@ class CargueInsumosDBUS(HistoriaUsuario):
                 if tabla.filas:
                     cols = ", ".join(tabla.columnas)
                     placeholders = ", ".join("?" for _ in tabla.columnas)
-                    sql = f"""INSERT INTO {esquema}.{nombre_tabla} ({cols}) 
-                    VALUES ({placeholders})"""
+                    sql = f"INSERT INTO {esquema}.{nombre_tabla} ({cols}) VALUES ({placeholders})"
                     cursor.ejecutar_muchos(consulta=sql, parametros=tabla.filas)
                 # Si falla, no es recomendable haber realizado el truncate
                 # Ya que se podría quedar sin información
