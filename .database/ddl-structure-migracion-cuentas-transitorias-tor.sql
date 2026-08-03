@@ -1,69 +1,83 @@
--- CREACIÓN Y CONFIGURACIÓN DE ESQUEMA Y TABLAS BASE
-CREATE SCHEMA mig_cuentas_transitorias;
-DROP SCHEMA mig_cuentas_transitorias;
-DROP SCHEMA migracion_cuentas_transitorias;
-DROP TABLE mig_cuentas_transitorias.parametros;
+/**************************************************************************************************
+ Script      	: ddl-structure-migracion-cuenta-transitoria.sql
+ Descripción 	: Configura la estructura inicial en las tablas necesarias en la db para el proceso
+ 				  de migración cuenta transitorial.
 
+ Autor       	: Andrés Felipe Silva
+ Fecha       	: 10/07/2026
+ Versión     	: 0.0.1
+
+ Base de datos 	: CuentaTransitoriaMig
+ Requisito     	: NA 
+
+ Historial de cambios
+ --------------------------------------------------------------------------------------------------
+ Versión | Fecha      | Autor       | Descripción
+ --------|------------|-------------|-----------------------------------------------
+ 0.0.1   | 03/08/2026 | AND3SIL4	| Creación componentes basicos base de datos.
+**************************************************************************************************/
+
+-- CREACIÓN Y CONFIGURACIÓN DE ESQUEMA Y TABLAS BASE
+CREATE SCHEMA CuentaTransitoriaMig;
 
 -- CREACIÓN Y CONFIGURACIÓN DE ESTRUCTURA DE TABLAS
 -- Creación de tabla parametros de configuración
-CREATE TABLE RPA_QA.mig_cuentas_transitorias.parametros (
-	nombre 					NVARCHAR(100) NOT NULL,
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.parametros (
+	nombre 					NVARCHAR(100) NOT NULL PRIMARY KEY,
 	valor 					NVARCHAR(4000) NOT NULL,
 	descripcion 			NVARCHAR(500) NULL,
-	-- Agregar los constraints a la tabla de parametros
-	CONSTRAINT pk_parametros PRIMARY KEY (nombre),
-	CONSTRAINT chk_tipo_dato CHECK (
-		tipo_dato IN('STRING', 'INT', 'BOOLEAN', 'LIST')
-	)
 );
 
 -- Tabla para indicar los correos para realizar notificaciones
-CREATE TABLE RPA_QA.mig_cuentas_transitorias.correos(
-    correo					NVARCHAR(254) NOT NULL,
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.correos(
+    correo					NVARCHAR(254) NOT NULL PRIMARY KEY,
     negocio 				NVARCHAR(50) NOT NULL,
     nombre   				NVARCHAR(100) NOT NULL,
+    tipo_notificacion		NVARCHAR(2) NOT NULL DEFAULT 'TO'
     -- Agregar los contraints tabla correos
-    CONSTRAINT pk_correos PRIMARY KEY CLUSTERED (correo),
-    CONSTRAINT UQ_Correos_Negocio_DIV_Correo 
-    	UNIQUE (correo, nombre)
+    CONSTRAINT chk_tipo_notificacion CHECK(tipo_notificacion IN ('CC', 'TO'))
 );
 
--- Tabla de control: obtiene y hace tracking del estado de la ejecución actual para cada HU
-CREATE TABLE RPA_QA.mig_cuentas_transitorias.control_hu (
-    codigo_hu 				VARCHAR(50)PRIMARY KEY,
-    fecha_creacion 			DATETIME DEFAULT GETDATE(),
-    fecha_modificacion 		DATETIME NULL, -- Se actualiza automaticamente con un trigger
-    estado 					INT NULL, -- Se realiza constraint para garantizar estados finitos
-    reintentos 				INT NULL,
-    observaciones 			VARCHAR(500) NULL,
-);
-
--- 2) Business table: the actual report/ticket data being processed
-CREATE TABLE RPA_QA.mig_cuentas_transitorias.ticket_insumo (
+-- Tabla negocio: ticket insumo; lleva el control de las ejecución y contexto
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.ticket_insumo (
 	id_ticket 				INT IDENTITY(1, 1) NOT NULL PRIMARY KEY, -- Incrementa de 1 en 1
-	-- codigo_hu 				VARCHAR(50)NOT NULL, -- Relacionada con la tabla de control de hu
-	fecha_insercion 		DATETIME DEFAULT GETDATE(),
+	fecha_creacion	 		DATETIME DEFAULT GETDATE(), -- Valor por defecto, no necesita inicialización manual
 	fecha_modificacion 		DATETIME NULL, -- Se genera un trigger para actualizacion automatica
-	fecha_fin 				DATETIME NULL,
-	estado 					INT NOT NULL,
-	maquina 				VARCHAR(100) NOT NULL,
-	observaciones 			VARCHAR(100) NOT NULL,
-	cantidad_reintentos 	INT DEFAULT 0, -- Se inicia en 0 por si no se alcanza a ejecutar ni una vez
-	revision_usuario 		BIT NOT NULL DEFAULT 1, -- Valor booleano
-	tipo_reporte 			VARCHAR(100) NULL,
+	estado 					BIT NOT NULL DEFAULT 0, -- 0=ticket abierto, 1=ticket cerrado
+	maquina 				VARCHAR(100) NOT NULL, -- Unico parametro necesario para generar nuevo registro
+	observaciones 			VARCHAR(100) NULL,
+	revision_usuario 		BIT NOT NULL DEFAULT 0, -- Valor booleano
+	tipo_reporte 			VARCHAR(100) NOT NULL, -- todo: crear validación para restringir tipos de reporte
 	fecha_reporte           DATETIME NULL,
 	cierre					BIT NOT NULL DEFAULT 0, -- Valor booleano
 	marca_programacion  	DATETIME NULL, -- Formato: yyyy-MM-dd HH:mm:ss
-
-	-- Adición de constraints
-	-- CONSTRAINT fk_codigo_hu FOREIGN KEY(codigo_hu)
-		-- REFERENCES RPA_QA.mig_cuentas_transitorias.control_hu(codigo_hu)
+	
+	-- Adición de contraints
+	CONSTRAINT chk_tipo_reporte 
+		CHECK(tipo_reporte IN('reporte-interno', 'reporte-cierre'))
 );
 
+-- Tabla de control: obtiene y hace tracking del estado de la ejecución actual para cada HU
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.control_hu (
+    codigo_hu 				NVARCHAR(50)PRIMARY KEY, -- Siempre en mayúscula
+    id_ticket 				INT NOT NULL,
+    fecha_creacion 			DATETIME DEFAULT GETDATE(),
+    fecha_modificacion 		DATETIME NULL, -- Se actualiza automaticamente con un trigger
+    estado 					BIT NOT NULL DEFAULT 0, -- 0=No exitoso, 1=Exitoso
+    reintentos 				INT NULL,
+    contexto_hu				NVARCHAR(MAX) NULL, -- Contexto varía según historia de usuario
+    observaciones 			NVARCHAR(500) NULL,
+    
+    -- Agregar constraints tabla control hu
+    CONSTRAINT fk_idticket FOREIGN KEY(id_ticket) 
+    	REFERENCES RPA_QA.CuentaTransitoriaMig.ticket_insumo(id_ticket),
+    CONSTRAINT chk_contexto_hu CHECK(contexto_hu IS NULL OR ISJSON(contexto_hu) = 1)
+);
+
+
 -- CREACIÓN DE PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
-CREATE TRIGGER tr_actualizar_ticket_insumo
-ON RPA_QA.mig_cuentas_transitorias.ticket_insumo
+CREATE TRIGGER trg_actualizar_ticket_insumo
+ON RPA_QA.CuentaTransitoriaMig.ticket_insumo
 AFTER UPDATE
 AS 
 BEGIN
@@ -71,13 +85,13 @@ BEGIN
 	
 	UPDATE tabla
 	SET fecha_modificacion = GETDATE()
-	FROM RPA_QA.mig_cuentas_transitorias.ticket_insumo AS tabla
+	FROM RPA_QA.CuentaTransitoriaMig.ticket_insumo AS tabla
 	INNER JOIN inserted AS i
 		ON i.id_ticket = tabla.id_ticket
-END
+END;
 
-CREATE TRIGGER tr_actualizar_control_hu
-ON RPA_QA.mig_cuentas_transitorias.control_hu
+CREATE TRIGGER trg_actualizar_control_hu
+ON RPA_QA.CuentaTransitoriaMig.control_hu
 AFTER UPDATE
 AS
 BEGIN
@@ -85,15 +99,7 @@ BEGIN
 
 	UPDATE tabla
 	SET fecha_modificacion = GETDATE()
-	FROM RPA_QA.mig_cuentas_transitorias.control_hu AS tabla
+	FROM RPA_QA.CuentaTransitoriaMig.control_hu AS tabla
 	INNER JOIN inserted AS i
-		ON i.cod_hu = tabla.cod_hu
+		ON i.codigo_hu = tabla.codigo_hu
 END;
-
--- Aplicar las sentencias de selecting en la base de datos
-SELECT nombre, valor
-FROM mig_cuentas_transitorias.parametros ;
-
-
-EXEC sp_rename 'RPA_QA.mig_cuentas_transitorias.control_hu.cod_hu' , 'codigo_hu', 'COLUMN';
-
