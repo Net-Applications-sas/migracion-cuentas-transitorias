@@ -4,7 +4,10 @@ modelo Pydantic `ConfiguracionApp` (app/domain/config_schema.py).
 
 La tabla `parametros` solo necesita las columnas `nombre` y `valor`.
 El tipo de cada parámetro ya no se guarda en la base de datos: vive
-únicamente en `ConfiguracionApp`, como única fuente de verdad."""
+únicamente en `ConfiguracionApp`, como única fuente de verdad.
+
+# todo: revisar los correos para asignación de notificaciones
+"""
 
 import logging
 
@@ -22,21 +25,21 @@ class ConexionBasedatos:
     tipada y validada de `ConfiguracionApp`."""
 
     def __init__(self, configuracion: ConfiguracionRoot, base_datos: PuertoBaseDatos) -> None:
-        self.__db = configuracion.base_datos
-        self.__base_datos = base_datos
+        self._db = configuracion.base_datos
+        self._base_datos = base_datos
 
     def obtener_correos_notificacion(self) -> tuple[list[str], list[str]]:
         # Retorna una tupla con los correos para notificación
         # posición tupla = contenido: 0=correos to, 1=correos cc
         logger.info("Consultando correos de destinatarios para notificación")
-        consulta_correos_to = f"""SELECT correo FROM {self.__db.esquema}.correos 
+        consulta_correos_to = f"""SELECT correo FROM {self._db.esquema}.correos
         WHERE tipo_notificacion = 'TO'"""
 
-        consulta_correos_cc = f"""SELECT correo FROM {self.__db.esquema}.correos 
+        consulta_correos_cc = f"""SELECT correo FROM {self._db.esquema}.correos
         WHERE tipo_notificacion = 'CC'"""
 
-        rows_to = self.__base_datos.seleccionar(consulta=consulta_correos_to)
-        rows_cc = self.__base_datos.seleccionar(consulta=consulta_correos_cc)
+        rows_to = self._base_datos.seleccionar(consulta=consulta_correos_to)
+        rows_cc = self._base_datos.seleccionar(consulta=consulta_correos_cc)
 
         if not rows_to:  # Los correos de notificación directa son obligatorios
             logger.warning("No se han encontrado correos validos para validación")
@@ -61,10 +64,9 @@ class ConexionBasedatos:
             Configuración raíz cargada desde `.env` (se inyecta como
             campo ``root`` en el modelo).
         """
-        consulta = f"SELECT nombre, valor FROM {self.__db.esquema}.parametros"
-
-        logger.info("Consultando parámetros desde el esquema %s", self.__db.esquema)
-        rows = self.__base_datos.seleccionar(consulta=consulta)
+        consulta = f"SELECT nombre, valor FROM {self._db.esquema}.parametros"
+        logger.info("Consultando parámetros desde el esquema %s", self._db.esquema)
+        rows = self._base_datos.seleccionar(consulta=consulta)
 
         if not rows:
             logger.exception("No se encontraron parámetros de configuración en la db")
