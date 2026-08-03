@@ -23,6 +23,9 @@ class ArranqueBot:
         try:
             config_raiz = ConfiguracionRoot()  # type: ignore - configuración de entorno
             base_datos = ServidorSQL(config_bd=config_raiz.base_datos)
+
+            id_ticket: int = cls._obtener_ticket_insumo(base_datos, config_raiz.base_datos.esquema)
+
             cargador_bd = ConexionBasedatos(config_raiz, base_datos=base_datos)
             config = cargador_bd.obtener_base_datos_config(config_raiz=config_raiz)
 
@@ -30,12 +33,13 @@ class ArranqueBot:
             configurar_logging(raiz_logs / "logs_auditoria", raiz_logs / "capturas_pantalla")
 
             notificador = cls._configurar_correo(config_raiz, cargador_bd, config)
-            # hu_activas = cls._obtener_historias_activas(base_datos, config_raiz.base_datos.esquema)
-            id_ticket: int = cls._obtener_ticket_insumo(base_datos, config_raiz.base_datos.esquema)
+            hu_activas = cls._obtener_historias_activas(
+                base_datos, config_raiz.base_datos.esquema, config, id_ticket
+            )
 
             # Contexto dinamico dependiendo de la ejecución/re-ejecución actual
             contexto = ContextoApp(
-                config, base_datos, notificador, ContextoEjecucion([], id_ticket)
+                config, base_datos, notificador, ContextoEjecucion(hu_activas, id_ticket)
             )
         except Exception:
             logger.exception("Fallo durante el arranque del asistente digital")
@@ -112,21 +116,55 @@ class ArranqueBot:
             raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc
 
     @staticmethod
+    def _obtener_historias_por_ticket(
+        db: PuertoBaseDatos, esquema: str, id_ticket: int
+    ) -> list[str] | None:
+        logger.info("Consultando historias de usuario asociadas al ticket %s", id_ticket)
+        query = f"SELECT codigo_hu FROM {esquema}.control_hu WHERE id_ticket = ? AND estado = ?"
+
+        try:
+            resultado = db.seleccionar(consulta=query, parametros=(id_ticket, 0))
+            historias = [str(row[0]) for row in (resultado or [])]
+            return historias if historias else None
+        except Exception as exc:
+            msg = "Error realizando consulta historias usuario %s %s", id_ticket, exc
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
+
+    @staticmethod
+    def _configurar_historias_por_ticket(
+        db: PuertoBaseDatos, esquema: str, id_ticket: int, historias: list[str]
+    ) -> None:
+        logger.info("Configurando historias de usuario para el ticket %s", id_ticket)
+        query = f"INSERT INTO {esquema}.control_hu (codigo_hu, id_ticket) VALUES (?, ?)"
+        parametros = [(historia, id_ticket) for historia in historias]
+
+        try:
+            cursor = db.conectar()
+            cursor.ejecutar_muchos(consulta=query, parametros=parametros)
+            cursor.confirmar()
+        except Exception as exc:
+            msg = "Error configurando historias usuario %s %s", id_ticket, exc
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
+
+    @staticmethod
     def _obtener_historias_activas(
-        db: PuertoBaseDatos, esquema: str, config: ConfiguracionApp
+        db: PuertoBaseDatos, esquema: str, config: ConfiguracionApp, id_ticket: int
     ) -> list[str]:
         # Consulta el estado actual de las historias de usuario activas
+        logger.info("Realizando consulta de historias de usuario activas")
         try:
-            logger.info("Realizando consulta de historias de usuario activas")
-            query = f"""SELECT ch.codigo_hu FROM {esquema}.control_hu ch
-            WHERE ch.estado_actual = ? AND ch.estado_ejecucion = ?"""
-            # Estado actual 0 = No iniciado, error/novedad ejecución
-            # Estado actual 1 = Ejecución completa
-            # Estado ejecucion 1 = Historia de usuario activa
-            # Estado ejecución 0 = Historia de usuario desactivada
-            resultado = db.seleccionar(consulta=query, parametros=(0, 1))
-            historias_activas = [str(row[0]) for row in (resultado or [])]  # Necesario para control
-            return historias_activas
+            historias_por_ticket = ArranqueBot._obtener_historias_por_ticket(db, esquema, id_ticket)
+            if not historias_por_ticket:
+                # todo: crear historias de usuario por defecto para el ticket actual
+                historias = config.HISTORIAS_ACTIVAS
+                ArranqueBot._configurar_historias_por_ticket(db, esquema, id_ticket, historias)
+                return historias
+
+            assert historias_por_ticket is not None
+            return historias_por_ticket
+
         except Exception as exc:
             logger.exception("Error realizando la consulta de historias de usuario activas %s", exc)
             raise ErrorRpa("Error realizando la obtención de historias de usuario activas") from exc
