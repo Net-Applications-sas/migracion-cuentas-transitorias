@@ -157,7 +157,6 @@ class ArranqueBot:
         try:
             historias_por_ticket = ArranqueBot._obtener_historias_por_ticket(db, esquema, id_ticket)
             if not historias_por_ticket:
-                # todo: crear historias de usuario por defecto para el ticket actual
                 historias = config.HISTORIAS_ACTIVAS
                 ArranqueBot._configurar_historias_por_ticket(db, esquema, id_ticket, historias)
                 return historias
