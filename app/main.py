@@ -27,11 +27,14 @@ def principal() -> int:
     ctx: ContextoApp = ArranqueBot.arranque()
 
     historias_usuario: list[HistoriaUsuario] = [
-        DespliegueAmbienteUS00(config=ctx.configuracion),
+        DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
         CargueInsumosDBUS01(config=ctx.configuracion, db=ctx.basedatos),
-        ProgramacionReporteSapUS02(config=ctx.configuracion, id_ticket="1"),
-        # todo: agregar más historias de usuario
+        ProgramacionReporteSapUS02(
+            config=ctx.configuracion,
+            id_ticket=ctx.ctx_ejecucion.id_ticket if ctx.ctx_ejecucion else 0,
+        ),
     ]
+
     tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
     return tuberia.ejecutar()  # Punto de partida para la ejecución | PIPELINE inicial
 
