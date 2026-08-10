@@ -16,7 +16,7 @@ class _CamposReporte:
 class ProgramacionReporteSapUS02(HistoriaUsuario):
     codigo_hu = "HU02"
 
-    def __init__(self, config: ConfiguracionApp, id_ticket: str) -> None:
+    def __init__(self, config: ConfiguracionApp, id_ticket: int) -> None:
         self._config = config
         self._id_ticket = id_ticket  # Ticket resivido del contexto inicial del asistente digital
         global cantidad_intentos  # Se genera una variable global para configurar intentos
