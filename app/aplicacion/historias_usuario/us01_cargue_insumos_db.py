@@ -24,8 +24,6 @@ logger = logging.getLogger(__name__)
 
 
 class CargueInsumosDBUS01(HistoriaUsuario):
-    """docstring for CargueInsumosDBUSH."""
-
     # Se realiza el mapeo por el nombre de la hoja en el archivo insumo
     # Y el nombre de la tabla en la base de datos
     _MAPEO_HOJA_A_TABLA = {
