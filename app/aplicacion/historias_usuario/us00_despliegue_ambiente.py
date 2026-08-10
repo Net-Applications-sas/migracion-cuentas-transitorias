@@ -6,10 +6,13 @@ from pathlib import Path
 import pandas as pd
 
 from app.aplicacion.funciones.parametros_config import ConfiguracionApp
+from app.dominio.entidades.contexto import ContextoApp, ContextoEjecucion
+from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 from app.libreria.excepciones import (
     ErrorHojasFaltanteEnArchivoInsumo,
     ErrorInsumoNoEncontrado,
+    ErrorRpa,
 )
 
 logger = logging.getLogger(__name__)
@@ -18,8 +21,10 @@ logger = logging.getLogger(__name__)
 class DespliegueAmbienteUS00(HistoriaUsuario):
     codigo_hu = "HU00"
 
-    def __init__(self, config: ConfiguracionApp) -> None:
+    def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos, ctx: ContextoApp) -> None:
         self._config = config
+        self._db = db
+        self._contexto_app = ctx
 
     def ejecutar(self) -> None:
         logger.info("Iniciando ejecución %s", self.nombre)
@@ -41,7 +46,122 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         archivo_insumo = f"{self._config.RUTA_INPUT}\\{self._config.NOMBRE_INSUMO}.xlsx"
         self._archivo_configuracion(ruta_archivo=archivo_insumo, hojas=self._config.HOJAS_INSUMO)
 
+        # Creación y validación de los tickets de insumo y la información de las hitorias de usuario
+        id_ticket = self._obtener_ticket_insumo(self._db, self._config.root.base_datos.esquema)
+        hu_activas = self._obtener_historias_activas(
+            self._db, self._config.root.base_datos.esquema, self._config, id_ticket
+        )
+        self._contexto_app.ctx_ejecucion = ContextoEjecucion(hu_activas, id_ticket)
         logger.info("Fin ejecución %s", self.nombre)
+
+    @staticmethod
+    def _obtener_historias_por_ticket(
+        db: PuertoBaseDatos, esquema: str, id_ticket: int
+    ) -> list[str] | None:
+        logger.info("Consultando historias de usuario asociadas al ticket %s", id_ticket)
+        query = f"SELECT codigo_hu FROM {esquema}.control_hu WHERE id_ticket = ? AND estado = ?"
+
+        try:
+            resultado = db.seleccionar(consulta=query, parametros=(id_ticket, 0))
+            historias = [str(row[0]) for row in (resultado or [])]
+            return historias if historias else None
+        except Exception as exc:
+            msg = "Error realizando consulta historias usuario %s %s", id_ticket, exc
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
+
+    @staticmethod
+    def _configurar_historias_por_ticket(
+        db: PuertoBaseDatos, esquema: str, id_ticket: int, historias: list[str]
+    ) -> None:
+        logger.info("Configurando historias de usuario para el ticket %s", id_ticket)
+        query = f"INSERT INTO {esquema}.control_hu (codigo_hu, id_ticket) VALUES (?, ?)"
+        parametros = [(historia, id_ticket) for historia in historias]
+
+        try:
+            cursor = db.conectar()
+            cursor.ejecutar_muchos(consulta=query, parametros=parametros)
+            cursor.confirmar()
+        except Exception as exc:
+            msg = "Error configurando historias usuario %s %s", id_ticket, exc
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
+
+    @staticmethod
+    def _obtener_historias_activas(
+        db: PuertoBaseDatos, esquema: str, config: ConfiguracionApp, id_ticket: int
+    ) -> list[str]:
+        # Consulta el estado actual de las historias de usuario activas
+        logger.info("Realizando consulta de historias de usuario activas")
+        try:
+            historias_por_ticket = DespliegueAmbienteUS00._obtener_historias_por_ticket(
+                db, esquema, id_ticket
+            )
+            if not historias_por_ticket:
+                historias = config.HISTORIAS_ACTIVAS
+                DespliegueAmbienteUS00._configurar_historias_por_ticket(
+                    db, esquema, id_ticket, historias
+                )
+                return historias
+
+            assert historias_por_ticket is not None
+            return historias_por_ticket
+
+        except Exception as exc:
+            logger.exception("Error realizando la consulta de historias de usuario activas %s", exc)
+            raise ErrorRpa("Error realizando la obtención de historias de usuario activas") from exc
+
+    @staticmethod
+    def _buscar_ticket_activo(db: PuertoBaseDatos, esquema: str) -> int | None:
+        try:
+            logger.info("Buscando ticket de insumo activo")
+            query = f"""SELECT id_ticket FROM {esquema}.ticket_insumo WHERE estado = ? 
+            ORDER BY fecha_creacion DESC"""
+            resultado = db.seleccionar(consulta=query, parametros=(0,))
+            if resultado:
+                assert isinstance(resultado[0][0], int)
+                return resultado[0][0]
+            return None
+        except Exception as exc:
+            logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
+            raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc
+
+    @staticmethod
+    def _crear_nuevo_ticket(db: PuertoBaseDatos, esquema: str) -> int:
+        import socket
+
+        # todo: dinamizar el tipo de reporte al crear un nuevo ticket de insumo
+        logger.info("Creando un nuevo ticket de insumo")
+        nombre_maquina: str = socket.gethostname()
+        query = f"""INSERT INTO {esquema}.ticket_insumo (maquina, tipo_reporte) 
+        OUTPUT INSERTED.id_ticket VALUES (?, ?)"""
+        try:
+            cursor = db.conectar()
+            cursor.ejecutar(query, (nombre_maquina, "reporte-interno"))
+            id_ticket = cursor.obtener_una()
+            cursor.confirmar()
+
+            if not id_ticket:
+                raise ValueError("Error al crear un nuevo ticket de insumo, no se obtuvo el ID")
+            assert isinstance(id_ticket, int)
+            return id_ticket
+        except Exception as exc:
+            logger.exception("Error creando un nuevo ticket de insumo %s", exc)
+            raise ErrorRpa("Error realizando la creación de ticket de insumo %s", str(exc)) from exc
+
+    @staticmethod
+    def _obtener_ticket_insumo(db: PuertoBaseDatos, esquema: str) -> int:
+        try:
+            ticket = DespliegueAmbienteUS00._buscar_ticket_activo(db, esquema)
+            if ticket is not None:
+                return ticket
+
+            logger.info("No se encontró un ticket de insumo activo, se procede a crear uno nuevo")
+            return DespliegueAmbienteUS00._crear_nuevo_ticket(db, esquema)
+
+        except Exception as exc:
+            logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
+            raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc
 
     @staticmethod
     def _crear_carpetas(carpetas_a_crear: tuple) -> None:
