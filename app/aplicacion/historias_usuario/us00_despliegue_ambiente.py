@@ -1,6 +1,7 @@
 import logging
 import re
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from enum import StrEnum
 from pathlib import Path
 
 import pandas as pd
@@ -14,6 +15,13 @@ from app.libreria.excepciones import (
     ErrorInsumoNoEncontrado,
     ErrorRpa,
 )
+from app.libreria.utils import obtener_nombre_mes
+
+
+class TipoReporte(StrEnum):
+    INTERNO = "reporte-interno"
+    CIERRE = "reporte-cierre"
+
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +33,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         self._config = config
         self._db = db
         self._contexto_app = ctx
+        self._esquema = config.root.base_datos.esquema
 
     def ejecutar(self) -> None:
         # Carpetas locales de ejecución
@@ -45,7 +54,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         self._archivo_configuracion(ruta_archivo=archivo_insumo, hojas=self._config.HOJAS_INSUMO)
 
         # Creación y validación de los tickets de insumo y la información de las hitorias de usuario
-        id_ticket = self._obtener_ticket_insumo(self._db, self._config.root.base_datos.esquema)
+        id_ticket = self._obtener_ticket_insumo()
         hu_activas = self._obtener_historias_activas(
             self._db, self._config.root.base_datos.esquema, self._config, id_ticket
         )
@@ -108,13 +117,13 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             logger.exception("Error realizando la consulta de historias de usuario activas %s", exc)
             raise ErrorRpa("Error realizando la obtención de historias de usuario activas") from exc
 
-    @staticmethod
-    def _buscar_ticket_activo(db: PuertoBaseDatos, esquema: str) -> int | None:
+    def _buscar_ticket_activo(self) -> int | None:
+        query = f"""SELECT id_ticket FROM {self._esquema}.ticket_insumo WHERE estado = ? 
+        AND DATEDIFF(HOUR, fecha_creacion, GETDATE()) < 20 ORDER BY fecha_creacion DESC"""
+
         try:
             logger.info("Buscando ticket de insumo activo")
-            query = f"""SELECT id_ticket FROM {esquema}.ticket_insumo WHERE estado = ? 
-            ORDER BY fecha_creacion DESC"""
-            resultado = db.seleccionar(consulta=query, parametros=(0,))
+            resultado = self._db.seleccionar(consulta=query, parametros=(0,))
             if resultado:
                 assert isinstance(resultado[0][0], int)
                 return resultado[0][0]
@@ -123,19 +132,53 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc
 
-    @staticmethod
-    def _crear_nuevo_ticket(db: PuertoBaseDatos, esquema: str) -> int:
+    def _obtener_fecha_procesamiento_bot(self) -> date:
+        # 1. Obtiene el mes -1 a la fecha actual
+        # 2. Hacer consulta en la tabla de calendario cierre usando el mes obtenido
+        nombre_mes = obtener_nombre_mes(mes_anterior=1)
+        q = f"SELECT fecha_procesamiento_bot FROM {self._esquema}.calendario_cierre WHERE meses = ?"
+
+        try:
+            fecha_procesar = self._db.seleccionar(consulta=q, parametros=(nombre_mes,))
+            logger.debug("Fecha de procesamiento encontrada para el mes: %s", nombre_mes)
+            if not fecha_procesar:
+                raise ErrorRpa("No se encontró fecha de procesamiento para el mes: %s", nombre_mes)
+
+            fecha_procesar = fecha_procesar[0][0]
+            assert isinstance(fecha_procesar, date)
+            return fecha_procesar
+        except Exception as exc:
+            logger.exception("Error validando si es reporte de cierre %s", exc)
+            raise ValueError("Error validando si es reporte de cierre") from exc
+
+    def _obtener_bandera_cierre(self, fecha_procesar: date) -> bool:
+        query = """WITH Fecha AS (SELECT CAST(? AS DATE) AS fecha) SELECT 1 FROM Fecha WHERE 
+        (GETDATE() BETWEEN EOMONTH(GETDATE(), -1) AND fecha AND MONTH(GETDATE()) = MONTH(fecha) AND 
+        YEAR(GETDATE()) = YEAR(fecha)) OR CAST(GETDATE() AS DATE) = fecha"""
+
+        try:
+            bandera = self._db.seleccionar(consulta=query, parametros=(fecha_procesar,))
+            return bool(bandera[0][0] if bandera else False)
+        except Exception as exc:
+            logger.exception("Error validando la bandera para saber si es reporte cierre: %s", exc)
+            raise ErrorRpa("Error validando la bandera para saber si es reporte cierre") from exc
+
+    def _obtener_tipo_reporte(self) -> TipoReporte:
+        fecha_procesamiento: date = self._obtener_fecha_procesamiento_bot()
+        es_fecha_cierre: bool = self._obtener_bandera_cierre(fecha_procesar=fecha_procesamiento)
+        return TipoReporte.CIERRE if es_fecha_cierre else TipoReporte.INTERNO
+
+    def _crear_nuevo_ticket(self) -> int:
         import socket
 
-        # todo: dinamizar el tipo de reporte al crear un nuevo ticket de insumo
-        logger.info("Creando un nuevo ticket de insumo")
         nombre_maquina: str = socket.gethostname()
-        query = f"""INSERT INTO {esquema}.ticket_insumo (maquina, tipo_reporte) 
+        query = f"""INSERT INTO {self._esquema}.ticket_insumo (maquina, tipo_reporte) 
         OUTPUT INSERTED.id_ticket VALUES (?, ?)"""
 
         try:
-            cursor = db.conectar()
-            cursor.ejecutar(query, (nombre_maquina, "reporte-interno"))
+            logger.info("Creando un nuevo ticket de insumo")
+            cursor = self._db.conectar()
+            cursor.ejecutar(query, (nombre_maquina, self._obtener_tipo_reporte()))
             id_ticket = cursor.obtener_una()
             cursor.confirmar()
 
@@ -148,15 +191,14 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             logger.exception("Error creando un nuevo ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la creación de ticket de insumo %s", str(exc)) from exc
 
-    @staticmethod
-    def _obtener_ticket_insumo(db: PuertoBaseDatos, esquema: str) -> int:
+    def _obtener_ticket_insumo(self) -> int:
         try:
-            ticket = DespliegueAmbienteUS00._buscar_ticket_activo(db, esquema)
+            ticket = self._buscar_ticket_activo()  # Ticket de menos de 20 horas activo
             if ticket is not None:
                 return ticket
 
             logger.info("No se encontró un ticket de insumo activo, se procede a crear uno nuevo")
-            return DespliegueAmbienteUS00._crear_nuevo_ticket(db, esquema)
+            return self._crear_nuevo_ticket()  # Crear uno nuevo correspondiente a la máquina
         except Exception as exc:
             logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc
