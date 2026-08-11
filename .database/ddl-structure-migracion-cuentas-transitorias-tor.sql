@@ -71,10 +71,24 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.control_hu (
     -- Agregar constraints tabla control hu
     CONSTRAINT pk_codigo_hu_id_ticket PRIMARY KEY(codigo_hu, id_ticket),
     CONSTRAINT fk_idticket FOREIGN KEY(id_ticket) 
-    	REFERENCES RPA_QA.CuentaTransitoriaMig.ticket_insumo(id_ticket),
+    	REFERENCES RPA_QA.CuentaTransitoriaMig.ticket_insumo(id_ticket)
+    	ON DELETE CASCADE,
     CONSTRAINT chk_contexto_hu CHECK(contexto_hu IS NULL OR ISJSON(contexto_hu) = 1)
 );
 
+
+-- Tabla de calendario cierre para ejecución del bot
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.calendario_cierre (
+    meses NVARCHAR(11) NOT NULL,
+    fecha_limite_radicacion DATE NOT NULL,
+    fecha_procesamiento_1 DATE NOT NULL,
+    fecha_procesamiento_2 DATE NOT NULL,
+    fecha_procesamiento_3 DATE NULL,
+    fecha_procesamiento_bot DATE NULL,
+    fecha_liquidacion_impuestos_1 DATE NOT NULL,
+    fecha_liquidacion_impuestos_2 DATE NOT NULL,
+    informe_extemporaneo NVARCHAR(10) NULL
+);
 
 -- CREACIÓN DE PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
 CREATE TRIGGER trg_actualizar_ticket_insumo
