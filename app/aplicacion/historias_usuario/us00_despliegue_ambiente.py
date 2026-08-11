@@ -27,8 +27,6 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         self._contexto_app = ctx
 
     def ejecutar(self) -> None:
-        logger.info("Iniciando ejecución %s", self.nombre)
-
         # Carpetas locales de ejecución
         root = self._config.FOLDER_LOCAL
         temp = f"{root}\\{self._config.RUTA_TEMPORALES}"
@@ -52,7 +50,6 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             self._db, self._config.root.base_datos.esquema, self._config, id_ticket
         )
         self._contexto_app.ctx_ejecucion = ContextoEjecucion(hu_activas, id_ticket)
-        logger.info("Fin ejecución %s", self.nombre)
 
     @staticmethod
     def _obtener_historias_por_ticket(
@@ -135,6 +132,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         nombre_maquina: str = socket.gethostname()
         query = f"""INSERT INTO {esquema}.ticket_insumo (maquina, tipo_reporte) 
         OUTPUT INSERTED.id_ticket VALUES (?, ?)"""
+
         try:
             cursor = db.conectar()
             cursor.ejecutar(query, (nombre_maquina, "reporte-interno"))
@@ -143,6 +141,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
 
             if not id_ticket:
                 raise ValueError("Error al crear un nuevo ticket de insumo, no se obtuvo el ID")
+
             assert isinstance(id_ticket, int)
             return id_ticket
         except Exception as exc:
@@ -158,7 +157,6 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
 
             logger.info("No se encontró un ticket de insumo activo, se procede a crear uno nuevo")
             return DespliegueAmbienteUS00._crear_nuevo_ticket(db, esquema)
-
         except Exception as exc:
             logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc
@@ -185,9 +183,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
 
             match = patron.search(string=archivo.stem)
             if not match:
-                logger.info(
-                    "El archivo %s no cumple con el patrón de depuración esperado", archivo.name
-                )
+                logger.info("El archivo %s no cumple con el patrón esperado", archivo.name)
                 continue
 
             try:
