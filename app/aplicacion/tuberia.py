@@ -1,6 +1,7 @@
 import logging
 
 from app.dominio.entidades.contexto import ContextoApp
+from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 from app.libreria.excepciones import ErrorRpa
 
@@ -15,18 +16,26 @@ class Tuberia:
         self._historias_usuario = hus_ejecutar
         self._config = ctx_app.configuracion
         self._notificador = ctx_app.notificador
-        self._contexto = ctx_app.ctx_ejecucion
+        self._ctx_app = ctx_app
         self._base_datos = ctx_app.basedatos
+        self._esquema = ctx_app.configuracion.root.base_datos.esquema
 
-    def _actualizar_estado_hu(self, cod_hu: str) -> None:
-        query = "UPDATE ?.control_hu SET estado_actual = 1 WHERE codigo_hu = ?"
+    @staticmethod
+    def _actualizar_estado_hu(db: PuertoBaseDatos, esquema: str, cod_hu: str) -> None:
+        if cod_hu == "HU00":
+            logger.info("Historia de usuario HU00 no se debe actualizar en base de datos")
+            return
+
+        query = f"UPDATE {esquema}.control_hu SET estado_actual = 1 WHERE codigo_hu = ?"
 
         try:
-            cursor = self._base_datos.conectar()
-            cursor.ejecutar(query, (self._config.root.base_datos.esquema, cod_hu))
+            logger.info("Actualizando estado de la historia de usuario: %s", cod_hu)
+            cursor = db.conectar()
+            cursor.ejecutar(query, (cod_hu,))
             cursor.confirmar()
+            logger.info("Historia de usuario: %s actualizada correctamente", cod_hu)
         except Exception as exc:
-            logger.exception("No se pudo actualiza el estado de la historia %s", cod_hu, str(exc))
+            logger.exception("No se pudo actualizar el estado de la historia %s", cod_hu, str(exc))
             raise ErrorRpa from exc
 
     def ejecutar(self) -> int:
@@ -46,9 +55,12 @@ class Tuberia:
 
         for hu in self._historias_usuario:
             try:
+                # Se consulta ctx_ejecucion en cada iteración, directamente desde ctx_app,
+                # así siempre se ve la versión más reciente (después de que HU00 la asigne)
                 # Solo ejecuta las historias de usuario que estan activas
                 # En el caso de la HU00; siempre se debe ejecutar
-                hu_activas = self._contexto.historias_activas if self._contexto else []
+                ctx_ejecucion = self._ctx_app.ctx_ejecucion
+                hu_activas = ctx_ejecucion.historias_activas if ctx_ejecucion else []
                 es_hu00 = hu.codigo_hu == "HU00"
                 debe_ejecutar = es_hu00 or hu.codigo_hu in hu_activas
 
@@ -56,10 +68,10 @@ class Tuberia:
                     logger.info("Historia de usuario %s no está activa, se omite", hu.nombre)
                     continue
 
-                logger.info("Ejecutando historia de usuario: %s", hu.nombre)
+                logger.info("Inicio ejecución historia de usuario: %s", hu.nombre)
                 hu.ejecutar()  # Se ejecuta el contenido principal de cada hu
-                logger.info("Historia de usuario completada: %s", hu.nombre)
-                self._actualizar_estado_hu(cod_hu=hu.codigo_hu)
+                logger.info("Fin ejecución historia de usuario: %s", hu.nombre)
+                self._actualizar_estado_hu(self._base_datos, self._esquema, hu.codigo_hu)
             except Exception as exc:
                 logger.error("Error en la historia de usuario '%s'", hu.nombre)
                 logger.error("Mensaje de error %s", str(exc))
