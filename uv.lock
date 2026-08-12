@@ -23,6 +23,15 @@ wheels = [
 ]
 
 [[package]]
+name = "babel"
+version = "2.18.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7d/b2/51899539b6ceeeb420d40ed3cd4b7a40519404f9baf3d4ac99dc413a834b/babel-2.18.0.tar.gz", hash = "sha256:b80b99a14bd085fcacfa15c9165f651fbb3406e66cc603abf11c5750937c992d", size = 9959554, upload-time = "2026-02-01T12:30:56.078Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/77/f5/21d2de20e8b8b0408f0681956ca2c69f1320a3848ac50e6e7f39c6159675/babel-2.18.0-py3-none-any.whl", hash = "sha256:e2b422b277c2b9a9630c1d7903c2a00d0830c409c59ac8cae9081c92f1aeba35", size = 10196845, upload-time = "2026-02-01T12:30:53.445Z" },
+]
+
+[[package]]
 name = "cached-property"
 version = "2.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -328,6 +337,15 @@ wheels = [
 ]
 
 [[package]]
+name = "holidays-co"
+version = "1.1.3"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/e3/ae/4287811732eb0e020567c026f1004e0dd08c042df7c3fd708e2675a9fd1c/holidays_co-1.1.3.tar.gz", hash = "sha256:079d48df9ef1316853d21e08ea9f097358ac3d30bd7dd439c78ead552c6debc7", size = 15744, upload-time = "2026-07-09T22:33:44.462Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a9/6c/b20d87744a2b1fdbc97793e656a11ff3ac27f6775716138e7774315fa9cb/holidays_co-1.1.3-py3-none-any.whl", hash = "sha256:5a552a55ca0cd3b660eb061565375d3d8644745bb0ce6cfbf0621dc52458878e", size = 15931, upload-time = "2026-07-09T22:33:43.57Z" },
+]
+
+[[package]]
 name = "idna"
 version = "3.18"
 source = { registry = "https://pypi.org/simple" }
@@ -547,7 +565,9 @@ name = "migracion-rpa-cuentas-transitorias"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "babel" },
     { name = "exchangelib" },
+    { name = "holidays-co" },
     { name = "jinja2" },
     { name = "openpyxl" },
     { name = "pandas" },
@@ -567,7 +587,9 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "babel", specifier = ">=2.18.0" },
     { name = "exchangelib", specifier = ">=5.6.0" },
+    { name = "holidays-co", specifier = ">=1.1.3" },
     { name = "jinja2", specifier = ">=3.1.6" },
     { name = "openpyxl", specifier = ">=3.1.5" },
     { name = "pandas", specifier = ">=3.0.3" },
