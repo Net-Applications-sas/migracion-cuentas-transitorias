@@ -11,27 +11,39 @@ logger = logging.getLogger(__name__)
 
 class SapInteraccionesAdaptador(SapInteraccionesPuerto):
     def __init__(self, sesion: SesionSap) -> None:
+        """Inicializa el adaptador de interacciones con SAP."""
         self._sesion: CDispatch = sesion.sesion_com
 
     def iniciar_transaccion(self, codigo: str) -> None:
+        """Inicia una transacción en SAP."""
         self._sesion.StartTransaction(codigo)
 
     def llenar_campo(self, id_campo: str, valor: str) -> None:
+        """Llena un campo de SAP con un valor."""
         try:
             self._sesion.findById(id_campo).text = valor
         except Exception as e:
             raise ErrorElementoSapNoEncontrado(id_campo) from e
 
     def clic(self, id_elemento: str) -> None:
+        """Hace clic en un elemento de SAP."""
         try:
             self._sesion.findById(id_elemento).press()
         except Exception as e:
             raise ErrorElementoSapNoEncontrado(id_elemento) from e
 
-    def obtener_campo(self, id_campo: str) -> str: ...
+    def obtener_campo(self, id_campo: str) -> str:
+        """Obtiene el texto/contenido de un campo de SAP."""
+        return self._sesion.findById(id_campo).text
 
-    def seleccionar_tab(self, id_tab: str) -> None: ...
+    def seleccionar_tab(self, id_tab: str) -> None:
+        """Selecciona un tab de SAP."""
+        self._sesion.findById(id_tab).select()
 
-    def simular_key(self, vkey: int) -> None: ...
+    def simular_key(self, vkey: int) -> None:
+        """Simula una tecla virtual de SAP."""
+        self._sesion.findById("wnd[0]").sendVKey(vkey)
 
-    def obtener_texto_barra_estado(self) -> str: ...
+    def obtener_texto_barra_estado(self) -> str:
+        """Obtiene el texto mostrado en la barra de estado de SAP."""
+        return self._sesion.findById("wnd[0]/sbar").text

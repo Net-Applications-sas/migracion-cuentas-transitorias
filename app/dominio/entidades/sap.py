@@ -1,6 +1,10 @@
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from app.dominio.configuracion import ConfiguracionApp
+from app.dominio.puertos.base_datos import PuertoBaseDatos
+from app.infraestructura.erp.sap_gui import SapInteraccionesAdaptador
+
 
 @dataclass(frozen=True)
 class CredencialesSap:
@@ -21,3 +25,12 @@ class SesionSap:
     esta_conectado: bool
     pid: int  # PID del proceso activo
     id_sesion: str | None = None
+
+
+# Usar patrón composition para las inyección de parametros
+@dataclass
+class ProgramadorJobSap:
+    configuracion: ConfiguracionApp
+    id_ticket: int
+    db: PuertoBaseDatos
+    sap: SapInteraccionesAdaptador
