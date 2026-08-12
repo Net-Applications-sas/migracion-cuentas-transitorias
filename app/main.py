@@ -13,9 +13,9 @@ Este punto de entrada tiene únicamente las siguientes responsabilidades
 import sys
 
 from app.aplicacion.arranque import ArranqueBot
-from app.aplicacion.historias_usuario.us00_despliegue_ambiente import DespliegueAmbienteUS00
-from app.aplicacion.historias_usuario.us01_cargue_insumos_db import CargueInsumosDBUS01
-from app.aplicacion.historias_usuario.us02_programacion_reporte_sap import (
+from app.aplicacion.historias_usuario.us00_desplegar_ambiente import DespliegueAmbienteUS00
+from app.aplicacion.historias_usuario.us01_cargar_insumos_basedatos import CargueInsumosDBUS01
+from app.aplicacion.historias_usuario.us02_generar_reporte_transitoria import (
     ProgramacionReporteSapUS02,
 )
 from app.aplicacion.tuberia import Tuberia
@@ -29,12 +29,8 @@ def principal() -> int:
     historias_usuario: list[HistoriaUsuario] = [
         DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
         CargueInsumosDBUS01(config=ctx.configuracion, db=ctx.basedatos),
-        ProgramacionReporteSapUS02(
-            config=ctx.configuracion,
-            id_ticket=ctx.ctx_ejecucion.id_ticket if ctx.ctx_ejecucion else 0,
-        ),
+        ProgramacionReporteSapUS02(config=ctx.configuracion, contexto_app=ctx),
     ]
-
     tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
     return tuberia.ejecutar()  # Punto de partida para la ejecución | PIPELINE inicial
 

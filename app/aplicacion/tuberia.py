@@ -21,22 +21,25 @@ class Tuberia:
         self._esquema = ctx_app.configuracion.root.base_datos.esquema
 
     @staticmethod
-    def _actualizar_estado_hu(db: PuertoBaseDatos, esquema: str, cod_hu: str) -> None:
+    def _actualizar_estado_hu(
+        db: PuertoBaseDatos, esquema: str, cod_hu: str, id_ticket: int
+    ) -> None:
         if cod_hu == "HU00":
             logger.info("Historia de usuario HU00 no se debe actualizar en base de datos")
             return
 
-        query = f"UPDATE {esquema}.control_hu SET estado_actual = 1 WHERE codigo_hu = ?"
+        query = f"UPDATE {esquema}.control_hu SET estado = 1 WHERE codigo_hu = ? AND id_ticket = ?"
 
         try:
             logger.info("Actualizando estado de la historia de usuario: %s", cod_hu)
             cursor = db.conectar()
-            cursor.ejecutar(query, (cod_hu,))
+            cursor.ejecutar(query, (cod_hu, id_ticket))
             cursor.confirmar()
             logger.info("Historia de usuario: %s actualizada correctamente", cod_hu)
         except Exception as exc:
-            logger.exception("No se pudo actualizar el estado de la historia %s", cod_hu, str(exc))
-            raise ErrorRpa from exc
+            msg = "No se pudo actualizar el estado de la historia de usuario"
+            logger.exception("%s %s", msg, cod_hu)
+            raise ErrorRpa(msg, exc) from exc
 
     def ejecutar(self) -> int:
         # Mensaje necesario para tracking de resultados
@@ -71,7 +74,12 @@ class Tuberia:
                 logger.info("Inicio ejecución historia de usuario: %s", hu.nombre)
                 hu.ejecutar()  # Se ejecuta el contenido principal de cada hu
                 logger.info("Fin ejecución historia de usuario: %s", hu.nombre)
-                self._actualizar_estado_hu(self._base_datos, self._esquema, hu.codigo_hu)
+                self._actualizar_estado_hu(
+                    self._base_datos,
+                    self._esquema,
+                    hu.codigo_hu,
+                    self._ctx_app.ctx_ejecucion.id_ticket if self._ctx_app.ctx_ejecucion else 0,
+                )
             except Exception as exc:
                 logger.error("Error en la historia de usuario '%s'", hu.nombre)
                 logger.error("Mensaje de error %s", str(exc))
