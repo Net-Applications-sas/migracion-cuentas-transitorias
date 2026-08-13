@@ -176,7 +176,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         import socket
 
         nombre_maquina: str = socket.gethostname()
-        fecha_actual: str = datetime.now().strftime("%d.%m.%Y")  # En formato dd.mm.yyyy
+        fecha_actual: datetime = datetime.now()
         query = f"""
         INSERT INTO {self._esquema}.ticket_insumo (maquina, tipo_reporte, fecha_reporte)
         OUTPUT INSERTED.id_ticket VALUES (?, ?, ?)

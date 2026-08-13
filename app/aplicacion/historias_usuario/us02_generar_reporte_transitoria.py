@@ -2,18 +2,16 @@ from enum import StrEnum
 from logging import getLogger
 
 from app.aplicacion.funciones.login_sap import LoginSapFuncion
-from app.aplicacion.funciones.programar_job_sap import ProgramarJobSap
+from app.aplicacion.funciones.programar_job_sap import ProgramadorJobSap, ProgramarJobSap
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.contexto import ContextoApp
-from app.dominio.entidades.sap import CredencialesSap, ProgramadorJobSap
+from app.dominio.entidades.sap import CredencialesSap
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 from app.infraestructura.erp.sap_gui import SapInteraccionesAdaptador
 from app.infraestructura.erp.sap_sesion import SapGuiScriptingAdapter
 from app.libreria.reintentos import reintentar
 
 logger = getLogger(__name__)
-
-cantidad_intentos = 3  # Se dejan 3 intentos por defecto, pero se reasigna con valor de db
 
 
 class TiposSap(StrEnum):
@@ -42,9 +40,6 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
             raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
         self._id_ticket = self._contexto_app.ctx_ejecucion.id_ticket
 
-        global cantidad_intentos  # configurar intentos desde la configuración activa
-        cantidad_intentos = self._config.CANTIDAD_INTENTOS
-
         # Inicio acciones generación reporte transitoria bajo transacción indicada
         sap_interaccion = self._obtener_sesion_sap()  # Retorna el objeto COM con la sesión
 
@@ -59,7 +54,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
 
         # Fin acciones generación reporte transitoria
 
-    @reintentar(veces=cantidad_intentos)  # intenta hasta `veces`
+    @reintentar()
     def _obtener_sesion_sap(self) -> SapInteraccionesAdaptador:
         sap_logon = SapGuiScriptingAdapter(ruta_local_sap=self._config.EJECUTABLE_SAP)
         credenciales_sap = CredencialesSap(
