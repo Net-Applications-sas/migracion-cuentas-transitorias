@@ -60,6 +60,8 @@ class ConfiguracionApp(BaseModel):
     TRANSACCION_REPORTE: str
     CUENTA_MAYOR: str
     HISTORIAS_ACTIVAS: list[str]
+    LAYOUT_TRANSITORIA: str
+    CUENTA_TRANSITORIA: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
