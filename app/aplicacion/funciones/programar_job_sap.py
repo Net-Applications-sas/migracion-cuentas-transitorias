@@ -5,7 +5,7 @@ from logging import getLogger
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.sap import CampoSap
 from app.dominio.puertos.base_datos import PuertoBaseDatos
-from app.infraestructura.erp.sap_gui import SapInteraccionesAdaptador
+from app.dominio.puertos.sap import SapInteraccionesPuerto
 from app.libreria.excepciones import ErrorConexionSap, ErrorRpa
 from app.libreria.reintentos import reintentar
 
@@ -18,7 +18,7 @@ class ProgramadorJobSap:
     configuracion: ConfiguracionApp
     id_ticket: int
     db: PuertoBaseDatos
-    sap: SapInteraccionesAdaptador
+    sap: SapInteraccionesPuerto
 
 
 class SapKeyTransitoria:
