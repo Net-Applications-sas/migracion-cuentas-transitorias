@@ -62,6 +62,7 @@ class ConfiguracionApp(BaseModel):
     HISTORIAS_ACTIVAS: list[str]
     LAYOUT_TRANSITORIA: str
     CUENTA_TRANSITORIA: str
+    TRANSACCION_HISTORIAL: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
