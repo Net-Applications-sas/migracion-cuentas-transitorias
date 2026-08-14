@@ -36,6 +36,9 @@ class SapInteraccionesAdaptador(SapInteraccionesPuerto):
         """Obtiene el texto/contenido de un campo de SAP."""
         return self._sesion.findById(id_campo).text
 
+    def obtener_elemento(self, id_elemento: str):
+        return self._sesion.findById(id_elemento)
+
     def seleccionar_tab(self, id_tab: str) -> None:
         """Selecciona un tab de SAP."""
         self._sesion.findById(id_tab).select()
