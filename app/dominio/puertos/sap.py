@@ -28,6 +28,10 @@ class SapInteraccionesPuerto(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def obtener_elemento(self, id_elemento: str):
+        raise NotImplementedError
+
+    @abstractmethod
     def clic(self, id_elemento: str) -> None:
         raise NotImplementedError
 

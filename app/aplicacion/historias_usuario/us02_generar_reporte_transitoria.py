@@ -1,8 +1,11 @@
 from enum import StrEnum
 from logging import getLogger
 
+from app.aplicacion.funciones.descargar_reporte_sap import (
+    ConfigDescargarTransitoria,
+    DescargarReporteTransitoria,
+)
 from app.aplicacion.funciones.login_sap import LoginSapFuncion
-from app.aplicacion.funciones.programar_job_sap import ProgramadorJobSap, ProgramarJobSap
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.sap import CredencialesSap
@@ -44,14 +47,16 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         sap_interaccion = self._obtener_sesion_sap()  # Retorna el objeto COM con la sesión
 
         # 1. Programar Job en Sap usando la transacción asignada en la configuración
-        programador_job = ProgramadorJobSap(
-            configuracion=self._config, id_ticket=self._id_ticket, db=self._db, sap=sap_interaccion
-        )
-        generador_reporte_transitoria = ProgramarJobSap(programador=programador_job)
-        generador_reporte_transitoria.programar_job_sap()
+        # generador_reporte_transitoria = ProgramarJobSap(
+        #     ProgramadorJobSap(self._config, self._id_ticket, self._db, sap_interaccion)
+        # )
+        # generador_reporte_transitoria.programar_job_sap()
         # 2. Esperar a que termine el Job en Sap
         # 3. Descargar el reporte generado en Sap
-
+        descargar_transitoria = DescargarReporteTransitoria(
+            ConfigDescargarTransitoria(self._config, self._id_ticket, self._db, sap_interaccion)
+        )
+        descargar_transitoria.descargar_reporte()
         # Fin acciones generación reporte transitoria
 
     @reintentar()
