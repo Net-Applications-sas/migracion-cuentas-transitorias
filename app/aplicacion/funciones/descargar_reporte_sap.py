@@ -1,20 +1,50 @@
+import re
 import time
 from dataclasses import dataclass
 from datetime import datetime
+from enum import IntEnum
 from logging import getLogger
 
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.sap import SapInteraccionesPuerto
-from app.libreria.excepciones import ErrorElementoSapNoEncontrado, ErrorRpa
+from app.libreria.excepciones import (
+    ErrorElementoSapNoEncontrado,
+    ErrorReporteTransitoriaCancelado,
+    ErrorRpa,
+)
 
 logger = getLogger(__name__)
 
 
-class DescargarReporteVKey:
-    RECARGAR_PAGINA = 8  # Simula un F8
+### Configuración de constantes y Enums
+class VKey(IntEnum):
+    ENTER = 0  # Simula un ENTER
     DETALLE_JOB = 2  # Simula un F2
-    MAS_OPCIONES_DESCARGA = (49, 12)  # 0=Simula un ctr+shift 1=Simula F10
+    RECARGAR_PAGINA = 8  # Simula un F8
+    MAS_OPCIONES_DESCARGA = 46  # Simula CTR+SHIFT+F10
+
+
+class SelectoresSap:
+    """Centraliza todos los selectores de SAP para facilitar mantenimiento y escalabilidad posterior.
+    En caso de que los selectores cambien o muten en el tiempo"""
+
+    USR = "wnd[0]/usr"
+    ESTADO_REPORTE = "wnd[0]/usr/lbl[64,{fila}]"
+    FECHA_REPORTE = "wnd[0]/usr/lbl[80,{fila}]"
+    HORA_REPORTE = "wnd[0]/usr/lbl[91,{fila}]"
+    COORDENADA_JOB = "wnd[0]/usr/lbl[37,{fila}]"
+    CANTIDAD_PAGINAS = "wnd[0]/usr/lbl[44,3]"
+    CAMPO_RANGO = "wnd[0]/usr/lbl[14,3]"
+    BOTON_CONFIRMAR_1 = "wnd[1]/tbar[0]/btn[0]"
+    BOTON_CONFIRMAR_2 = "wnd[2]/tbar[0]/btn[0]"
+    BOTON_DESCARGA = "wnd[0]/tbar[1]/btn[48]"
+    RADIO_ARCHIVO = (
+        "wnd[1]/usr/subSUBSCREEN_STEPLOOP:SAPLSPO5:0150/sub:SAPLSPO5:0150/radSPOPLI-SELFLAG[1,0]"
+    )
+    CAMPO_RUTA = "wnd[1]/usr/ctxtDY_PATH"
+    CAMPO_NOMBRE_ARCHIVO = "/app/con[0]/ses[0]/wnd[1]/usr/ctxtDY_FILENAME"
+    CAMPO_HASTA_PAGINA = "wnd[1]/usr/txtDIS_TO"
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,117 +55,135 @@ class ConfigDescargarTransitoria:
     sap: SapInteraccionesPuerto
 
 
+### Código principal para descarga de reporte
 class DescargarReporteTransitoria:
+    FILA_INICIO_TABLA = 3
+    INCREMENTO_PAGINAS = 400
+    NOMBRE_ARCHIVO_DEFAULT = "TransitoriaConsolidadoBase_{fecha}.xls"
+
     def __init__(self, config_descargar_transitoria: ConfigDescargarTransitoria) -> None:
         self._config = config_descargar_transitoria.config
         self._esquema = self._config.root.base_datos.esquema
-        self._id_ticket = config_descargar_transitoria.ticket
+        self._idticket = config_descargar_transitoria.ticket
         self._db = config_descargar_transitoria.db
         self._sap = config_descargar_transitoria.sap
 
-    def descargar_reporte(self) -> None:
+    ### Flujo principal para decargar el reporte de la transitoria en sap
+    def descargar_reporte(self) -> None | str:
         logger.info("Descargando reporte transitoria desde SAP...")
-
         # 1. Iniciar transacción para descargar el reporte de transitoria
         # 2. Consultar fecha de programación del reporte
         self._sap.iniciar_transaccion(self._config.TRANSACCION_HISTORIAL)
         fecha_programacion = self._consultar_fecha_programacion()
-        fila_reporte = self._buscar_reporte_en_sap(fecha_programacion)
-        self.esperar_generacion_reporte(fila_reporte)
-        reporte = self._guardar_reporte_locamente(fila_reporte, self._config.RUTA_TEMPORALES)
+        fila_reporte = self._buscar_fila_reporte_sap(fecha_programacion)
+        self._esperar_hasta_terminado(fila_reporte)
 
-        logger.info(f"Reporte descargado y guardado en: {reporte}")
+        ruta = self._descargar_y_guardar(fila_reporte, fecha_programacion)
+        logger.info(f"Reporte descargado y guardado en: {ruta}")
+        return ruta if ruta else None
 
-    def esperar_generacion_reporte(self, fila_reporte: int) -> None:
-        for i in range(self._config.CANTIDAD_INTENTOS):
-            logger.info("Esperando generación reporte. [%s/%s]", i, self._config.CANTIDAD_INTENTOS)
-            estado_reporte = self._sap.obtener_campo(f"wnd[0]/usr/lbl[64,{fila_reporte}]")
-            logger.info("Estado del reporte %s", estado_reporte)
+    ## Inicio de las sub-funciones para descargar el reporte transitoria
+    def _esperar_hasta_terminado(self, fila: int) -> None:
+        for intento in range(1, self._config.CANTIDAD_INTENTOS):
+            logger.info("Esperando reporte. [%s/%s]", intento, self._config.CANTIDAD_INTENTOS)
+            estado = self._obtener_estado_reporte(fila)
+            logger.info("Estado del reporte %s", estado)
 
-            if estado_reporte == "terminado":
+            if estado == "terminado":
                 logger.info("Reporte terminado correctamente, procediendo a ser descargado")
-                break
+                return
 
-            if estado_reporte == "activo":
-                self._sap.simular_key(vkey=DescargarReporteVKey.RECARGAR_PAGINA)
+            if estado == "activo":
+                self._sap.simular_key(vkey=VKey.RECARGAR_PAGINA)
                 time.sleep(self._config.DELAY_BAJO * 60)  # Segundos en espera * 60 = minutos
+                continue
 
-            if estado_reporte == "cancelado":
+            if estado == "cancelado":
                 # -3 por las filas que ocupan los encabezados y los campos en blanco de la tabla
-                logger.warning("El reporte de la fila %s fue cancelado", fila_reporte - 3)
-                # todo: contolar el estado cuando el reporte es cancelado
-                raise NotImplementedError
+                logger.warning("El reporte de la fila %s fue cancelado", fila)
+                raise ErrorReporteTransitoriaCancelado(f"Reporte previamente en la fila {fila}")
 
-    def _buscar_reporte_en_sap(self, fecha_programacion: datetime) -> int:
-        # Retorna las coordenadas del reporte cuando hace match para la descarga
-        # Si no se encuentra se tiene que generar el reporte nuevamente
-        fila_reporte = None
-        usr = self._sap.obtener_elemento(id_elemento="wnd[0]/usr")
-        for i in range(3, usr.Children.Count):
+    def _obtener_estado_reporte(self, fila: int) -> str:
+        return self._sap.obtener_campo(SelectoresSap.ESTADO_REPORTE.format(fila=fila))
+
+    def _buscar_fila_reporte_sap(self, fecha_programacion: datetime) -> int:
+        fecha_str = fecha_programacion.strftime("%d.%m.%Y")
+        hora_str = fecha_programacion.strftime("%H:%M:%S")
+        usr = self._sap.obtener_elemento(id_elemento=SelectoresSap.USR)
+
+        for fila in range(self.FILA_INICIO_TABLA, usr.Children.Count):
             try:
-                fecha_reporte = self._sap.obtener_campo(f"wnd[0]/usr/lbl[80,{i}]")
-                hora_reporte = self._sap.obtener_campo(f"wnd[0]/usr/lbl[91,{i}]")
+                fec_reporte = self._sap.obtener_campo(SelectoresSap.FECHA_REPORTE.format(fila=fila))
+                hora_reporte = self._sap.obtener_campo(SelectoresSap.HORA_REPORTE.format(fila=fila))
             except Exception as exc:
                 logger.exception("No se encontró algúno de los elementos en la tabla historico")
                 raise ErrorElementoSapNoEncontrado(str(exc)) from exc
 
-            coincidencia_fecha = fecha_reporte == fecha_programacion.strftime("%d.%m.%Y")
-            coincidencia_hora = hora_reporte == fecha_programacion.strftime("%H:%M:%S")
+            if fec_reporte == fecha_str and hora_reporte == hora_str:
+                return fila
 
-            # Si todos los campos coinciden es el reporte que se necesita
-            if coincidencia_fecha and coincidencia_hora:
-                fila_reporte = i
-                break
+        raise ErrorRpa("No se encontró el reporte con la fecha %s y hora %s", fecha_str, hora_str)
 
-        if fila_reporte is None:
-            raise ValueError("El id reporte no es valido, no se ha encontrado elemento en sap")
-
-        return fila_reporte
-
-    def _guardar_reporte_locamente(self, fila_reporte: int, folder_local: str) -> None:
-        # Id elemento que coincide con reporte generado
-        coordenada_sap = f"wnd[0]/usr/lbl[37,{str(fila_reporte)}]"
-
+    def _descargar_y_guardar(self, fila: int, fecha_programacion: datetime) -> str:
         try:
-            self._sap.obtener_elemento(id_elemento=coordenada_sap).SetFocus()
-            self._sap.simular_key(DescargarReporteVKey.DETALLE_JOB)
-
-            cantidad_paginas = self._sap.obtener_campo("wnd[0]/usr/lbl[43,3]")
-
-            self._sap.obtener_elemento(id_elemento="wnd[0]/usr/lbl[14,3]").SetFocus()
-            self._sap.simular_key(DescargarReporteVKey.DETALLE_JOB)
-
-            self._sap.simular_key(DescargarReporteVKey.MAS_OPCIONES_DESCARGA[0])
-            self._sap.simular_key(DescargarReporteVKey.MAS_OPCIONES_DESCARGA[1])
-
-            self._sap.llenar_campo("wnd[1]/usr/txtDIS_TO", cantidad_paginas)
-
-            self._sap.clic(id_elemento="wnd[1]/tbar[0]/btn[0]")
-            self._sap.clic(id_elemento="wnd[2]/tbar[0]/btn[0]")
-            self._sap.clic(id_elemento="wnd[0]/tbar[1]/btn[48]")
-
-            self._sap.obtener_elemento(
-                "wnd[1]/usr/subSUBSCREEN_STEPLOOP:SAPLSPO5:0150/sub:SAPLSPO5:0150/radSPOPLI-SELFLAG[1,0]"
-            ).Select()
-            self._sap.clic("wnd[1]/tbar[0]/btn[0]")
-
-            self._sap.llenar_campo(id_campo="wnd[1]/usr/ctxtDY_PATH", valor=folder_local)
-            self._sap.llenar_campo("/app/con[0]/ses[0]/wnd[1]/usr/ctxtDY_FILENAME", "Test.xls")
+            self._abrir_detalle_job(fila)
+            cantidad_paginas = self._calcular_cantidad_paginas()
+            self._seleccionar_rango_paginas(cantidad_paginas)
+            self._iniciar_proceso_descarga()
+            ruta_archivo = self._configurar_ruta_y_nombre(fecha_programacion)
+            self._confirmar_descarga()
+            return ruta_archivo
         except Exception as exc:
             msg = f"Error guardando el reporte localmente: {exc}"
             logger.exception(msg)
             raise ErrorRpa(msg) from exc
 
+    def _abrir_detalle_job(self, fila: int) -> None:
+        coordenada = SelectoresSap.COORDENADA_JOB.format(fila=fila)
+        self._sap.obtener_elemento(id_elemento=coordenada).SetFocus()
+        self._sap.simular_key(VKey.DETALLE_JOB)
+
+    def _calcular_cantidad_paginas(self) -> int:
+        texto = self._sap.obtener_campo(SelectoresSap.CANTIDAD_PAGINAS)
+        solo_numeros = re.sub(r"\D", "", texto)
+        return int(solo_numeros) + self.INCREMENTO_PAGINAS
+
+    def _seleccionar_rango_paginas(self, cantidad_paginas: int) -> None:
+        self._sap.obtener_elemento(id_elemento=SelectoresSap.CAMPO_RANGO).SetFocus()
+        self._sap.simular_key(VKey.DETALLE_JOB)
+        self._sap.simular_key(VKey.MAS_OPCIONES_DESCARGA)
+        self._sap.llenar_campo(SelectoresSap.CAMPO_HASTA_PAGINA, str(cantidad_paginas))
+        self._sap.clic(id_elemento=SelectoresSap.BOTON_CONFIRMAR_1)
+        self._sap.clic(id_elemento=SelectoresSap.BOTON_CONFIRMAR_2)
+
+    def _iniciar_proceso_descarga(self) -> None:
+        self._sap.clic(id_elemento=SelectoresSap.BOTON_DESCARGA)
+        self._sap.obtener_elemento(SelectoresSap.RADIO_ARCHIVO).Select()
+        self._sap.clic(SelectoresSap.BOTON_CONFIRMAR_1)
+
+    def _configurar_ruta_y_nombre(self, fecha_programacion: datetime) -> str:
+        fecha_str = fecha_programacion.strftime("%d%m%Y_%H%M%S")
+        carpeta_local = rf"{self._config.FOLDER_LOCAL}\{self._config.RUTA_TEMPORALES}"
+        nombre_archivo = self.NOMBRE_ARCHIVO_DEFAULT.format(fecha=fecha_str)
+
+        self._sap.llenar_campo(SelectoresSap.CAMPO_RUTA, valor=carpeta_local)
+        self._sap.llenar_campo(SelectoresSap.CAMPO_NOMBRE_ARCHIVO, valor=nombre_archivo)
+        return rf"{carpeta_local}\{nombre_archivo}"
+
+    def _confirmar_descarga(self) -> None:
+        self._sap.simular_key(VKey.ENTER)
+
     def _consultar_fecha_programacion(self) -> datetime:
         query = f"SELECT marca_programacion FROM {self._esquema}.ticket_insumo WHERE id_ticket = ?"
 
         try:
-            fecha_programacion = self._db.seleccionar(consulta=query, parametros=(self._id_ticket,))
-            if not fecha_programacion:
-                raise ValueError("No se encontro fecha programación: ticket=[%s]", self._id_ticket)
+            resultado = self._db.seleccionar(consulta=query, parametros=(self._idticket,))
+            if not resultado:
+                raise ValueError("No se encontro fecha programación: ticket=[%s]", self._idticket)
 
-            assert isinstance(fecha_programacion[0][0], datetime)
-            return fecha_programacion[0][0]
+            fecha = resultado[0][0]
+            assert isinstance(fecha, datetime)
+            return fecha
         except Exception as exc:
             msg = f"Error al consultar la fecha de programación del reporte en SAP: {exc}"
             logger.exception(msg)
