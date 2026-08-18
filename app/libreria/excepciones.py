@@ -25,8 +25,16 @@ class ErrorCierreSesionSAP(ErrorRpa):
 class ErrorInsumoNoEncontrado(ErrorRpa):
     def __init__(self, insumo: str) -> None:
         super().__init__(
-            f"El siguiente insumo '{insumo}' no fue encontrado "
-            "por favor valide existencia en la ruta indicada para ejecutar nuevamente"
+            f"""El siguiente insumo '{insumo}' no fue encontrado por favor valide existencia en la 
+            ruta indicada para ejecutar nuevamente"""
+        )
+
+
+class ErrorReporteTransitoriaCancelado(ErrorInsumoNoEncontrado):
+    def __init__(self, msg: str) -> None:
+        super().__init__(
+            f"""El reporte de transitoria ha sido cancelado, se procede a una nueva descarga de 
+            este mismo. Detalles %s {msg}"""
         )
 
 
@@ -34,8 +42,8 @@ class ErrorHojasFaltanteEnArchivoInsumo(ErrorRpa):
     def __init__(self, insumo: str, hojas: list[str]) -> None:
         hojas_faltantes = ", ".join(hojas)
         super().__init__(
-            f"Las siguientes hojas [{hojas_faltantes}], no se encuentran presentes "
-            f"en el archivo insumo {insumo}"
+            f"""Las siguientes hojas [{hojas_faltantes}], no se encuentran presentes en el archivo 
+            insumo {insumo}"""
         )
 
 
