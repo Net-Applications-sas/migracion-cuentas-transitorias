@@ -58,6 +58,9 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         )
         descargar_transitoria.descargar_reporte()
         # Fin acciones generación reporte transitoria
+        # todo: actualizar base de datos con INFORME en columna revisión usuario
+        # todo: dinamizar la creación y descarga de reporte; crear bucle
+        # todo: manejar sub estados internos en la hu mediante json para controlar subactividades
 
     @reintentar()
     def _obtener_sesion_sap(self) -> SapInteraccionesAdaptador:
