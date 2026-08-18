@@ -26,8 +26,8 @@ class VKey(IntEnum):
 
 
 class SelectoresSap:
-    """Centraliza todos los selectores de SAP para facilitar mantenimiento y escalabilidad posterior.
-    En caso de que los selectores cambien o muten en el tiempo"""
+    """Centraliza todos los selectores de SAP para facilitar mantenimiento y escalabilidad
+    posterior. En caso de que los selectores cambien o muten en el tiempo"""
 
     USR = "wnd[0]/usr"
     ESTADO_REPORTE = "wnd[0]/usr/lbl[64,{fila}]"
