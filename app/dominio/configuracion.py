@@ -63,6 +63,8 @@ class ConfiguracionApp(BaseModel):
     LAYOUT_TRANSITORIA: str
     CUENTA_TRANSITORIA: str
     TRANSACCION_HISTORIAL: str
+    TIEMPO_PROGRAMACION: int
+    ESPERA_REPORTE: int
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
