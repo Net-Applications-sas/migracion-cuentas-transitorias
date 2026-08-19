@@ -35,7 +35,7 @@ class SelectoresSap:
 
 
 @dataclass
-class ProgramadorJobSap:
+class ConfigProgramadorJob:
     configuracion: ConfiguracionApp
     id_ticket: int
     db: PuertoBaseDatos
@@ -43,13 +43,12 @@ class ProgramadorJobSap:
 
 
 # Lógica para la programación del job
-class ConfigProgramadorSap:
+class ProgramadorJobSap:
     FORMATO_FECHA_SAP = "%d.%m.%Y"
     FORMATO_HORA_SAP = "%H:%M:%S"
-    TIEMPO_ADICIONAL_PROGRAMACION = 5
     MENSAJE_JOB_CREADO = "job creada"
 
-    def __init__(self, programador: ProgramadorJobSap) -> None:
+    def __init__(self, programador: ConfigProgramadorJob) -> None:
         self._config = programador.configuracion
         self._esquema = programador.configuracion.root.base_datos.esquema
         self._id_ticket = programador.id_ticket
@@ -125,7 +124,7 @@ class ConfigProgramadorSap:
             self._sap.llenar_campo(campo.path, campo.valor)
 
     def _calcular_marca_programacion(self) -> datetime:
-        return datetime.now() + timedelta(minutes=self.TIEMPO_ADICIONAL_PROGRAMACION)
+        return datetime.now() + timedelta(minutes=self._config.TIEMPO_PROGRAMACION)
 
     def _guardar_marca_programacion(self, marca: datetime) -> None:
         query = f"""UPDATE {self._esquema}.ticket_insumo 
