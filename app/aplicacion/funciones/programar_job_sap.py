@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from enum import IntEnum
 from logging import getLogger
 
 from app.dominio.configuracion import ConfiguracionApp
@@ -12,7 +13,27 @@ from app.libreria.reintentos import reintentar
 logger = getLogger(__name__)
 
 
-# Usar patrón composition para las inyección de parametros
+# Configuración de constantes
+class VKey(IntEnum):
+    IMPRESION_FONDO = 9  # Simula F9
+    ENTER = 13  # Simula Shift+F1
+    INICIAR_SEGUNDO_PLANO = 11  # Simula F11
+    SALIR_TRANSACCION = 3  # Simula F3
+
+
+# Configuración de selectores
+class SelectoresSap:
+    CUENTA_MAYOR = "wnd[0]/usr/ctxtSD_SAKNR-LOW"
+    FECHA_REPORTE = "wnd[0]/usr/ctxtPA_STIDA"
+    LAYOUT_TRANSITORIA = "wnd[0]/usr/ctxtPA_VARI"
+    CUENTA_TRANSITORIA = "wnd[0]/usr/ctxtSD_BUKRS-LOW"
+    FECHA_PROGRAMACION = "wnd[1]/usr/ctxtBTCH1010-SDLSTRTDT"
+    HORA_PROGRAMACION = "wnd[1]/usr/ctxtBTCH1010-SDLSTRTTM"
+    DETALLES_JOB = "wnd[0]/tbar[1]/btn[28]"
+    CAMPO_FECHA = "wnd[1]/usr/btnDATE_PUSH"
+    BOTON_INICIAR = "wnd[1]/tbar[0]/btn[0]"
+
+
 @dataclass
 class ProgramadorJobSap:
     configuracion: ConfiguracionApp
@@ -21,14 +42,13 @@ class ProgramadorJobSap:
     sap: SapInteraccionesPuerto
 
 
-class SapKeyTransitoria:
-    IMPRESION_FONDO = 9  # Simula F9
-    ENTER = 13  # Simula Shift+F1
-    INICIAR_SEGUNDO_PLANO = 11  # Simula F11
-    SALIR_TRANSACCION = 3  # Simula F3
+# Lógica para la programación del job
+class ConfigProgramadorSap:
+    FORMATO_FECHA_SAP = "%d.%m.%Y"
+    FORMATO_HORA_SAP = "%H:%M:%S"
+    TIEMPO_ADICIONAL_PROGRAMACION = 5
+    MENSAJE_JOB_CREADO = "job creada"
 
-
-class ProgramarJobSap:
     def __init__(self, programador: ProgramadorJobSap) -> None:
         self._config = programador.configuracion
         self._esquema = programador.configuracion.root.base_datos.esquema
@@ -36,7 +56,8 @@ class ProgramarJobSap:
         self._db = programador.db
         self._sap = programador.sap
 
-    def programar_job_sap(self):
+    # Lógica de actividades principales
+    def programar_job_sap(self) -> None:
         """Programa el job dentro del aplicativo de sap para descargar el reporte de transitoria
         1. Obtener fecha para programar el reporte
         2. Diligenciar campos en formulario sap
@@ -45,12 +66,13 @@ class ProgramarJobSap:
         self._diligenciar_formulario_sap(fecha=fecha_reporte)
         self._programar_reporte()
 
+    # Sub-funciones para generación de job
     def _diligenciar_formulario_sap(self, fecha: str) -> None:
         campos_sap: list[CampoSap] = [
-            CampoSap(path="wnd[0]/usr/ctxtSD_SAKNR-LOW", valor=self._config.CUENTA_MAYOR),
-            CampoSap(path="wnd[0]/usr/ctxtPA_STIDA", valor=fecha),
-            CampoSap(path="wnd[0]/usr/ctxtPA_VARI", valor=self._config.LAYOUT_TRANSITORIA),
-            CampoSap(path="wnd[0]/usr/ctxtSD_BUKRS-LOW", valor=self._config.CUENTA_TRANSITORIA),
+            CampoSap(path=SelectoresSap.CUENTA_MAYOR, valor=self._config.CUENTA_MAYOR),
+            CampoSap(path=SelectoresSap.FECHA_REPORTE, valor=fecha),
+            CampoSap(path=SelectoresSap.LAYOUT_TRANSITORIA, valor=self._config.LAYOUT_TRANSITORIA),
+            CampoSap(path=SelectoresSap.CUENTA_TRANSITORIA, valor=self._config.CUENTA_TRANSITORIA),
         ]
         self._sap.iniciar_transaccion(self._config.TRANSACCION_REPORTE)
         for campo in campos_sap:
@@ -58,50 +80,63 @@ class ProgramarJobSap:
 
     @reintentar()
     def _programar_reporte(self) -> None:
-        fecha_programacion = self._obtener_marca_programacion()
-        fecha = fecha_programacion.strftime("%d.%m.%Y")
-        hora = fecha_programacion.strftime("%H:%M:%S")
-        campos_programacion: list[CampoSap] = [
-            CampoSap(path="wnd[1]/usr/ctxtBTCH1010-SDLSTRTDT", valor=fecha),
-            CampoSap(path="wnd[1]/usr/ctxtBTCH1010-SDLSTRTTM", valor=hora),
-        ]
+        logger.info("Iniciando la programación del reporte en sap")
         try:
-            self._sap.clic("wnd[0]/tbar[1]/btn[28]")
-            self._sap.simular_key(SapKeyTransitoria.IMPRESION_FONDO)
-            self._sap.simular_key(SapKeyTransitoria.ENTER)
-            self._sap.clic("wnd[1]/usr/btnDATE_PUSH")
-            # Diligenciar campos para la programación del reporte
-            for campo in campos_programacion:
-                self._sap.llenar_campo(campo.path, campo.valor)
-
-            self._sap.clic("/app/con[0]/ses[0]/wnd[1]/tbar[0]/btn[0]")
-            self._sap.simular_key(SapKeyTransitoria.INICIAR_SEGUNDO_PLANO)
+            self._digitar_detalles_job()
+            self._diligenciar_campos_programacion()
+            self._iniciar_segundo_plano()
 
             mensaje = self._sap.obtener_texto_barra_estado()
             logger.info("Mensaje de estado inicio generación reporte: %s", mensaje)
-            if "job creada" not in mensaje:
+            if self.MENSAJE_JOB_CREADO not in mensaje.lower():
                 raise ErrorConexionSap("No se pudo programar el job en SAP")
 
-            self._sap.simular_key(SapKeyTransitoria.SALIR_TRANSACCION)
+            self._cerrar_transaccion()
         except Exception as exc:
             msg = "Error programando el reporte en sap"
             logger.exception(msg)
             raise ErrorRpa(f"{msg}: {exc}") from exc
 
-    def _obtener_marca_programacion(self) -> datetime:
-        marca = datetime.now() + timedelta(minutes=5)
-        query = f"""
-        UPDATE {self._esquema}.ticket_insumo 
-        SET marca_programacion = ? WHERE id_ticket = ?
-        """
+    def _cerrar_transaccion(self) -> None:
+        self._sap.simular_key(VKey.SALIR_TRANSACCION)
+
+    def _digitar_detalles_job(self) -> None:
+        self._sap.clic(SelectoresSap.DETALLES_JOB)
+        self._sap.simular_key(VKey.IMPRESION_FONDO)
+        self._sap.simular_key(VKey.ENTER)
+        self._sap.clic(SelectoresSap.CAMPO_FECHA)
+
+    def _iniciar_segundo_plano(self) -> None:
+        self._sap.clic(SelectoresSap.BOTON_INICIAR)
+        self._sap.simular_key(VKey.INICIAR_SEGUNDO_PLANO)
+
+    def _diligenciar_campos_programacion(self) -> None:
+        fecha_programacion = self._calcular_marca_programacion()
+        self._guardar_marca_programacion(fecha_programacion)
+        fecha = fecha_programacion.strftime(self.FORMATO_FECHA_SAP)
+        hora = fecha_programacion.strftime(self.FORMATO_HORA_SAP)
+
+        campos_programacion: list[CampoSap] = [
+            CampoSap(path=SelectoresSap.FECHA_PROGRAMACION, valor=fecha),
+            CampoSap(path=SelectoresSap.HORA_PROGRAMACION, valor=hora),
+        ]
+        # Diligenciar campos para la programación del reporte
+        for campo in campos_programacion:
+            self._sap.llenar_campo(campo.path, campo.valor)
+
+    def _calcular_marca_programacion(self) -> datetime:
+        return datetime.now() + timedelta(minutes=self.TIEMPO_ADICIONAL_PROGRAMACION)
+
+    def _guardar_marca_programacion(self, marca: datetime) -> None:
+        query = f"""UPDATE {self._esquema}.ticket_insumo 
+        SET marca_programacion = ? WHERE id_ticket = ?"""
 
         try:
             cursor = self._db.conectar()
             cursor.ejecutar(query, (marca, self._id_ticket))
             cursor.confirmar()
-            return marca
         except Exception as exc:
-            msg = "Error obteniendo la marca de programación"
+            msg = "Error guardando la marca de programación en la base de datos"
             logger.exception("%s %s", msg, str(exc))
             raise ErrorRpa(f"{msg}: {exc}") from exc
 
@@ -114,8 +149,9 @@ class ProgramarJobSap:
                 raise ValueError("No se encontró la fecha del reporte para el ticket especificado")
 
             resultado = resultado[0][0]
-            assert isinstance(resultado, datetime)
-            return resultado.strftime("%d.%m.%Y")
+            if not isinstance(resultado, datetime):
+                raise TypeError(f"Se esperaba datetime, se recibió {type(resultado)}")
+            return resultado.strftime(self.FORMATO_FECHA_SAP)
         except Exception as exc:
             msg = "Error obteniendo la fecha del reporte para programar el job"
             logger.exception(msg)
