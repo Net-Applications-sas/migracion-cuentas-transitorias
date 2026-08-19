@@ -46,7 +46,7 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.ticket_insumo (
 	estado 					BIT NOT NULL DEFAULT 0, -- 0=ticket abierto, 1=ticket cerrado
 	maquina 				VARCHAR(100) NOT NULL, -- Unico parametro necesario para generar nuevo registro
 	observaciones 			VARCHAR(100) NULL,
-	revision_usuario 		BIT NOT NULL DEFAULT 0, -- Valor booleano
+	revision_usuario 		VARCHAR(100) NULL,
 	tipo_reporte 			VARCHAR(100) NOT NULL, -- todo: crear validación para restringir tipos de reporte
 	fecha_reporte           DATETIME NULL,
 	cierre					BIT NOT NULL DEFAULT 0, -- Valor booleano
@@ -64,16 +64,14 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.control_hu (
     fecha_creacion 			DATETIME DEFAULT GETDATE(),
     fecha_modificacion 		DATETIME NULL, -- Se actualiza automaticamente con un trigger
     estado 					BIT NOT NULL DEFAULT 0, -- 0=No exitoso, 1=Exitoso
-    reintentos 				INT NULL,
-    contexto_hu				NVARCHAR(MAX) NULL, -- Contexto varía según historia de usuario
-    observaciones 			NVARCHAR(500) NULL,
+    contexto				NVARCHAR(MAX) NULL, -- Contexto varía según historia de usuario
     
     -- Agregar constraints tabla control hu
     CONSTRAINT pk_codigo_hu_id_ticket PRIMARY KEY(codigo_hu, id_ticket),
     CONSTRAINT fk_idticket FOREIGN KEY(id_ticket) 
     	REFERENCES RPA_QA.CuentaTransitoriaMig.ticket_insumo(id_ticket)
     	ON DELETE CASCADE,
-    CONSTRAINT chk_contexto_hu CHECK(contexto_hu IS NULL OR ISJSON(contexto_hu) = 1)
+    CONSTRAINT chk_contexto_hu CHECK(contexto IS NULL OR ISJSON(contexto) = 1)
 );
 
 
