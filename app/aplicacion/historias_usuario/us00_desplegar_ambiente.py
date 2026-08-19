@@ -110,9 +110,10 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
                 )
                 return historias
 
-            assert historias_por_ticket is not None
-            return historias_por_ticket
+            if historias_por_ticket is None:
+                raise ValueError("Las historias por ticket son None, debería tener valor consulta")
 
+            return historias_por_ticket
         except Exception as exc:
             logger.exception("Error realizando la consulta de historias de usuario activas %s", exc)
             raise ErrorRpa("Error realizando la obtención de historias de usuario activas") from exc
@@ -126,8 +127,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         try:
             logger.info("Buscando ticket de insumo activo")
             resultado = self._db.seleccionar(consulta=query, parametros=(0,))
-            if resultado:
-                assert isinstance(resultado[0][0], int)
+            if resultado and isinstance(resultado[0][0], int):
                 return resultado[0][0]
             return None
         except Exception as exc:
@@ -147,7 +147,9 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
                 raise ErrorRpa("No se encontró fecha de procesamiento para el mes: %s", nombre_mes)
 
             fecha_procesar = fecha_procesar[0][0]
-            assert isinstance(fecha_procesar, date)
+            if not isinstance(fecha_procesar, date):
+                raise TypeError(f"Se esperaba un tipo date. Se recibió un {type(fecha_procesar)}")
+
             return fecha_procesar
         except Exception as exc:
             logger.exception("Error validando si es reporte de cierre %s", exc)
@@ -189,10 +191,9 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             id_ticket = cursor.obtener_una()
             cursor.confirmar()
 
-            if not id_ticket:
-                raise ValueError("Error al crear un nuevo ticket de insumo, no se obtuvo el ID")
+            if not id_ticket or not isinstance(id_ticket, int):
+                raise ValueError("Error creando nuevo ticket insumo, Id no obtenido correctamente")
 
-            assert isinstance(id_ticket, int)
             return id_ticket
         except Exception as exc:
             logger.exception("Error creando un nuevo ticket de insumo %s", exc)

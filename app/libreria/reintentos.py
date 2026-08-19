@@ -2,8 +2,7 @@
 
 Convierte en explícita, visible en código y testeable la configuración
 implícita de "reintentar en error" de AA, en lugar de una casilla
-oculta en las propiedades de una acción grabada.
-"""
+oculta en las propiedades de una acción grabada."""
 
 import functools
 import logging
@@ -35,7 +34,8 @@ def reintentar(veces: int = 3, segundos_espera: float = 2.0, excepciones: tuple 
                     if intento < veces:
                         time.sleep(segundos_espera)
             # Necesario para no tener error si se llega a lanzar None
-            assert ultima_exc is not None
+            if ultima_exc is None:
+                raise ValueError("El valor de la ultima ejecución no puede ser None")
             raise ultima_exc
 
         return wrapper

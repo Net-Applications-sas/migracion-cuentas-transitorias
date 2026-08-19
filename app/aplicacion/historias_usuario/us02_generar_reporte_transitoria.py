@@ -41,6 +41,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         # Validar que el contexto de ejecución fue asignado por HU00/US00
         if self._contexto_app.ctx_ejecucion is None:
             raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
+
         self._id_ticket = self._contexto_app.ctx_ejecucion.id_ticket
 
         # Inicio acciones generación reporte transitoria bajo transacción indicada
