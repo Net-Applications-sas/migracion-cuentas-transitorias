@@ -1,9 +1,10 @@
 import re
-import time
+import time as general_time
 from dataclasses import dataclass
-from datetime import datetime
-from enum import IntEnum
+from datetime import datetime, time, timedelta
+from enum import IntEnum, StrEnum
 from logging import getLogger
+from pathlib import Path
 
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.puertos.base_datos import PuertoBaseDatos
@@ -23,6 +24,13 @@ class VKey(IntEnum):
     DETALLE_JOB = 2  # Simula un F2
     RECARGAR_PAGINA = 8  # Simula un F8
     MAS_OPCIONES_DESCARGA = 46  # Simula CTR+SHIFT+F10
+    TERMINAR_TRANSACCION = 15
+
+
+class EstadoReporte(StrEnum):
+    TERMINADO = "terminado"
+    CANCELADO = "cancelado"
+    ACTIVO = "activo"
 
 
 class SelectoresSap:
@@ -34,7 +42,7 @@ class SelectoresSap:
     FECHA_REPORTE = "wnd[0]/usr/lbl[80,{fila}]"
     HORA_REPORTE = "wnd[0]/usr/lbl[91,{fila}]"
     COORDENADA_JOB = "wnd[0]/usr/lbl[37,{fila}]"
-    CANTIDAD_PAGINAS = "wnd[0]/usr/lbl[44,3]"
+    CANTIDAD_PAGINAS = "wnd[0]/usr/lbl[43,3]"
     CAMPO_RANGO = "wnd[0]/usr/lbl[14,3]"
     BOTON_CONFIRMAR_1 = "wnd[1]/tbar[0]/btn[0]"
     BOTON_CONFIRMAR_2 = "wnd[2]/tbar[0]/btn[0]"
@@ -45,10 +53,11 @@ class SelectoresSap:
     CAMPO_RUTA = "wnd[1]/usr/ctxtDY_PATH"
     CAMPO_NOMBRE_ARCHIVO = "/app/con[0]/ses[0]/wnd[1]/usr/ctxtDY_FILENAME"
     CAMPO_HASTA_PAGINA = "wnd[1]/usr/txtDIS_TO"
+    DESVIACION_GENERACION_REPORTE = "wnd[0]/usr/lbl[115,{fila}]"
 
 
 @dataclass(frozen=True, slots=True)
-class ConfigDescargarTransitoria:
+class ConfigDescargarReporte:
     config: ConfiguracionApp
     ticket: int
     db: PuertoBaseDatos
@@ -61,7 +70,7 @@ class DescargarReporteTransitoria:
     INCREMENTO_PAGINAS = 400
     NOMBRE_ARCHIVO_DEFAULT = "TransitoriaConsolidadoBase_{fecha}.xls"
 
-    def __init__(self, config_descargar_transitoria: ConfigDescargarTransitoria) -> None:
+    def __init__(self, config_descargar_transitoria: ConfigDescargarReporte) -> None:
         self._config = config_descargar_transitoria.config
         self._esquema = self._config.root.base_datos.esquema
         self._idticket = config_descargar_transitoria.ticket
@@ -69,36 +78,52 @@ class DescargarReporteTransitoria:
         self._sap = config_descargar_transitoria.sap
 
     # Flujo principal para decargar el reporte de la transitoria en sap
-    def descargar_reporte(self) -> None | str:
+    def descargar_reporte(self) -> None:
         logger.info("Descargando reporte transitoria desde SAP...")
         # 1. Iniciar transacción para descargar el reporte de transitoria
         # 2. Consultar fecha de programación del reporte
         self._sap.iniciar_transaccion(self._config.TRANSACCION_HISTORIAL)
         fecha_programacion = self._consultar_fecha_programacion()
+        self._esperar_generacion_reporte_sap(fecha_programacion)
         fila_reporte = self._buscar_fila_reporte_sap(fecha_programacion)
         self._esperar_hasta_terminado(fila_reporte)
-
         ruta = self._descargar_y_guardar(fila_reporte, fecha_programacion)
-        logger.info(f"Reporte descargado y guardado en: {ruta}")
-        return ruta if ruta else None
 
-    ## Inicio de las sub-funciones para descargar el reporte transitoria
+        logger.info(f"Reporte descargado y guardado en: {ruta}")
+        self._sap.simular_key(vkey=VKey.TERMINAR_TRANSACCION)
+
+        if not Path(ruta).exists():
+            raise ErrorRpa(f"Archivo {ruta} no encontrado localmente, por favor valide existencia")
+
+    # Sub-funciones para descargar el reporte transitoria
+    def _actualizar_contexto_hu02(self) -> None:
+        # todo: actializar el contexto de las historias de usuario después de generado el reporte
+        ...
+
+    def _esperar_generacion_reporte_sap(self, fecha_programacion) -> None:
+        fecha_disponible = fecha_programacion + timedelta(minutes=self._config.ESPERA_REPORTE)
+        segundos_espera = (fecha_disponible - datetime.now()).total_seconds()
+        if segundos_espera > 0:
+            general_time.sleep(segundos_espera)
+            self._sap.simular_key(vkey=VKey.RECARGAR_PAGINA)
+
     def _esperar_hasta_terminado(self, fila: int) -> None:
-        for intento in range(1, self._config.CANTIDAD_INTENTOS):
+        for intento in range(1, self._config.CANTIDAD_INTENTOS * 10):
+            self._sap.simular_key(vkey=VKey.RECARGAR_PAGINA)
+
             logger.info("Esperando reporte. [%s/%s]", intento, self._config.CANTIDAD_INTENTOS)
             estado = self._obtener_estado_reporte(fila)
             logger.info("Estado del reporte %s", estado)
 
-            if estado == "terminado":
+            if estado == EstadoReporte.TERMINADO:
                 logger.info("Reporte terminado correctamente, procediendo a ser descargado")
                 return
 
-            if estado == "activo":
-                self._sap.simular_key(vkey=VKey.RECARGAR_PAGINA)
-                time.sleep(self._config.DELAY_BAJO * 60)  # Segundos en espera * 60 = minutos
+            if estado == EstadoReporte.ACTIVO:
+                general_time.sleep(self._config.DELAY_BAJO * 10)  # Espera * 60 = minutos
                 continue
 
-            if estado == "cancelado":
+            if estado == EstadoReporte.CANCELADO:
                 # -3 por las filas que ocupan los encabezados y los campos en blanco de la tabla
                 logger.warning("El reporte de la fila %s fue cancelado", fila)
                 raise ErrorReporteTransitoriaCancelado(f"Reporte previamente en la fila {fila}")
@@ -106,23 +131,33 @@ class DescargarReporteTransitoria:
     def _obtener_estado_reporte(self, fila: int) -> str:
         return self._sap.obtener_campo(SelectoresSap.ESTADO_REPORTE.format(fila=fila))
 
+    def _calcular_hora_generacion_reporte(self, hora_sap: time, fila: int) -> datetime:
+        id_campo = SelectoresSap.DESVIACION_GENERACION_REPORTE.format(fila=fila)
+        desviacion = self._sap.obtener_campo(id_campo=id_campo)
+        fecha_dummy = datetime.combine(datetime.min, hora_sap) - timedelta(seconds=int(desviacion))
+        return fecha_dummy
+
     def _buscar_fila_reporte_sap(self, fecha_programacion: datetime) -> int:
-        fecha_str = fecha_programacion.strftime("%d.%m.%Y")
-        hora_str = fecha_programacion.strftime("%H:%M:%S")
+        fecha_reporte = fecha_programacion.strftime("%d.%m.%Y")
         usr = self._sap.obtener_elemento(id_elemento=SelectoresSap.USR)
 
         for fila in range(self.FILA_INICIO_TABLA, usr.Children.Count):
             try:
-                fec_reporte = self._sap.obtener_campo(SelectoresSap.FECHA_REPORTE.format(fila=fila))
-                hora_reporte = self._sap.obtener_campo(SelectoresSap.HORA_REPORTE.format(fila=fila))
+                fecha_sap = self._sap.obtener_campo(SelectoresSap.FECHA_REPORTE.format(fila=fila))
+                hora_sap = self._sap.obtener_campo(SelectoresSap.HORA_REPORTE.format(fila=fila))
             except Exception as exc:
                 logger.exception("No se encontró algúno de los elementos en la tabla historico")
                 raise ErrorElementoSapNoEncontrado(str(exc)) from exc
 
-            if fec_reporte == fecha_str and hora_reporte == hora_str:
-                return fila
+            if fecha_sap == fecha_reporte:
+                logger.info("Se ha encontrado una registro en sap que coincide con la generación")
+                hora_sap = datetime.strptime(hora_sap, "%H:%M:%S").time()
+                hora_generacion = self._calcular_hora_generacion_reporte(hora_sap, fila)
+                if hora_generacion.time() == fecha_programacion.time().replace(microsecond=0):
+                    logger.info("Fecha y hora de sap coinciden con la generación de reporte")
+                    return fila
 
-        raise ErrorRpa("No se encontró el reporte con la fecha %s y hora %s", fecha_str, hora_str)
+        raise ErrorRpa("No se encontró reporte con fecha %s y hora %s", fecha_reporte)
 
     def _descargar_y_guardar(self, fila: int, fecha_programacion: datetime) -> str:
         try:
