@@ -1,17 +1,16 @@
+"""Ejecuta una lista de historias de usuario en orden, notificando inicio, errores y
+fin del proceso completo."""
+
 import logging
 
+from app.aplicacion.funciones.utilidades_historias_usuario import UtilidadesHU
 from app.dominio.entidades.contexto import ContextoApp
-from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
-from app.libreria.excepciones import ErrorRpa
 
 logger = logging.getLogger(__name__)
 
 
 class Tuberia:
-    """Ejecuta una lista de historias de usuario en orden, notificando inicio, errores y
-    fin del proceso completo."""
-
     def __init__(self, hus_ejecutar: list[HistoriaUsuario], ctx_app: ContextoApp) -> None:
         self._historias_usuario = hus_ejecutar
         self._config = ctx_app.configuracion
@@ -19,27 +18,7 @@ class Tuberia:
         self._ctx_app = ctx_app
         self._base_datos = ctx_app.basedatos
         self._esquema = ctx_app.configuracion.root.base_datos.esquema
-
-    @staticmethod
-    def _actualizar_estado_hu(
-        db: PuertoBaseDatos, esquema: str, cod_hu: str, id_ticket: int
-    ) -> None:
-        if cod_hu == "HU00":
-            logger.info("Historia de usuario HU00 no se debe actualizar en base de datos")
-            return
-
-        query = f"UPDATE {esquema}.control_hu SET estado = 1 WHERE codigo_hu = ? AND id_ticket = ?"
-
-        try:
-            logger.info("Actualizando estado de la historia de usuario: %s", cod_hu)
-            cursor = db.conectar()
-            cursor.ejecutar(query, (cod_hu, id_ticket))
-            cursor.confirmar()
-            logger.info("Historia de usuario: %s actualizada correctamente", cod_hu)
-        except Exception as exc:
-            msg = "No se pudo actualizar el estado de la historia de usuario"
-            logger.exception("%s %s", msg, cod_hu)
-            raise ErrorRpa(msg, exc) from exc
+        self._utils_hu = UtilidadesHU(self._config, self._base_datos)
 
     def ejecutar(self) -> int:
         # Mensaje necesario para tracking de resultados
@@ -72,17 +51,15 @@ class Tuberia:
                     continue
 
                 logger.info("Inicio ejecución historia de usuario: %s", hu.nombre)
-                hu.ejecutar()  # Se ejecuta el contenido principal de cada hu
+                hu.ejecutar()  # Se ejecuta el contenido principal de cada hu con las actividades
                 logger.info("Fin ejecución historia de usuario: %s", hu.nombre)
-                self._actualizar_estado_hu(
-                    self._base_datos,
-                    self._esquema,
-                    hu.codigo_hu,
-                    self._ctx_app.ctx_ejecucion.id_ticket if self._ctx_app.ctx_ejecucion else 0,
-                )
+
+                if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
+                    self._utils_hu.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
             except Exception as exc:
                 logger.error("Error en la historia de usuario '%s'", hu.nombre)
                 logger.error("Mensaje de error %s", str(exc))
+
                 self._notificador.notificar(
                     asunto=str(self._config.NOTIFICACION_ERROR),
                     detalles=(
