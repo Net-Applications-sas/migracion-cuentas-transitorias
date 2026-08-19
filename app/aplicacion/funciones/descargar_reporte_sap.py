@@ -17,7 +17,7 @@ from app.libreria.excepciones import (
 logger = getLogger(__name__)
 
 
-### Configuración de constantes y Enums
+# Configuración de constantes y Enums
 class VKey(IntEnum):
     ENTER = 0  # Simula un ENTER
     DETALLE_JOB = 2  # Simula un F2
@@ -55,7 +55,7 @@ class ConfigDescargarTransitoria:
     sap: SapInteraccionesPuerto
 
 
-### Código principal para descarga de reporte
+# Código principal para descarga de reporte
 class DescargarReporteTransitoria:
     FILA_INICIO_TABLA = 3
     INCREMENTO_PAGINAS = 400
@@ -68,7 +68,7 @@ class DescargarReporteTransitoria:
         self._db = config_descargar_transitoria.db
         self._sap = config_descargar_transitoria.sap
 
-    ### Flujo principal para decargar el reporte de la transitoria en sap
+    # Flujo principal para decargar el reporte de la transitoria en sap
     def descargar_reporte(self) -> None | str:
         logger.info("Descargando reporte transitoria desde SAP...")
         # 1. Iniciar transacción para descargar el reporte de transitoria
@@ -182,7 +182,9 @@ class DescargarReporteTransitoria:
                 raise ValueError("No se encontro fecha programación: ticket=[%s]", self._idticket)
 
             fecha = resultado[0][0]
-            assert isinstance(fecha, datetime)
+            if not isinstance(fecha, datetime):
+                raise TypeError(f"Se esperaba datetime, se recibió {type(resultado)}")
+
             return fecha
         except Exception as exc:
             msg = f"Error al consultar la fecha de programación del reporte en SAP: {exc}"
