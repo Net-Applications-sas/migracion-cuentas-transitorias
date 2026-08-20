@@ -1,3 +1,4 @@
+import json
 from logging import getLogger
 
 from app.dominio.configuracion import ConfiguracionApp
@@ -17,18 +18,46 @@ class UtilidadesHU:
         logger.info("Actualizando estado de la historia de usuario: %s", cod_hu)
         query = f"""UPDATE {self._esquema}.control_hu SET estado = 1 
         WHERE codigo_hu = ? AND id_ticket = ?"""
+        cursor = self._db.conectar()
 
         try:
-            cursor = self._db.conectar()
             cursor.ejecutar(query, (cod_hu, id_ticket))
             cursor.confirmar()
         except Exception as exc:
             msg = f"Error actualizando historia de usuario {cod_hu} id ticket {id_ticket} {exc}"
             logger.exception(msg)
             raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
 
-    def obtener_contexto_hu(self, cod_hu: str, id_ticket: int) -> dict:
-        raise NotImplementedError
+    def obtener_contexto_hu(self, cod_hu: str, id_ticket: int) -> str | None:
+        query = f"""SELECT contexto FROM {self._esquema}.control_hu 
+        WHERE id_ticket = ? AND codigo_hu = ?"""
+
+        try:
+            resultado = self._db.seleccionar(consulta=query, parametros=(id_ticket, cod_hu))
+            if not resultado:
+                return None
+
+            contexto_hu = next((item for item in resultado[0] if item is not None), None)
+            return str(contexto_hu) if contexto_hu is not None else contexto_hu
+        except Exception as exc:
+            msg = f"Error obteniendo contexto historia de usuario {cod_hu} ticket {id_ticket} {exc}"
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
 
     def actualizar_contexto_hu(self, cod_hu: str, id_ticket: int, nuevo_contexto: dict) -> None:
-        raise NotImplementedError
+        contexto_str = json.dumps(nuevo_contexto)
+        query = f"""UPDATE {self._esquema}.control_hu SET contexto = ? 
+        WHERE codigo_hu = ? AND id_ticket = ?"""
+        cursor = self._db.conectar()
+
+        try:
+            cursor.ejecutar(consulta=query, parametros=(contexto_str, cod_hu, id_ticket))
+            cursor.confirmar()
+        except Exception as exc:
+            msg = f"Error actualizando contexto historia usuario {cod_hu} ticket {id_ticket} {exc}"
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
