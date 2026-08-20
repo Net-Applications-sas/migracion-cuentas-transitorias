@@ -129,15 +129,17 @@ class ProgramadorJobSap:
     def _guardar_marca_programacion(self, marca: datetime) -> None:
         query = f"""UPDATE {self._esquema}.ticket_insumo 
         SET marca_programacion = ? WHERE id_ticket = ?"""
+        cursor = self._db.conectar()
 
         try:
-            cursor = self._db.conectar()
             cursor.ejecutar(query, (marca, self._id_ticket))
             cursor.confirmar()
         except Exception as exc:
             msg = "Error guardando la marca de programación en la base de datos"
             logger.exception("%s %s", msg, str(exc))
             raise ErrorRpa(f"{msg}: {exc}") from exc
+        finally:
+            cursor.cerrar()
 
     def _obtener_fecha_reporte(self) -> str:
         query = f"SELECT fecha_reporte FROM {self._esquema}.ticket_insumo WHERE id_ticket = ?"

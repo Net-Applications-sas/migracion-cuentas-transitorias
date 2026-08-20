@@ -83,15 +83,17 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         logger.info("Configurando historias de usuario para el ticket %s", id_ticket)
         query = f"INSERT INTO {esquema}.control_hu (codigo_hu, id_ticket) VALUES (?, ?)"
         parametros = [(historia, id_ticket) for historia in historias]
+        cursor = db.conectar()
 
         try:
-            cursor = db.conectar()
             cursor.ejecutar_muchos(consulta=query, parametros=parametros)
             cursor.confirmar()
         except Exception as exc:
             msg = "Error configurando historias usuario %s %s", id_ticket, exc
             logger.exception(msg)
             raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
 
     @staticmethod
     def _obtener_historias_activas(
@@ -183,10 +185,10 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         INSERT INTO {self._esquema}.ticket_insumo (maquina, tipo_reporte, fecha_reporte)
         OUTPUT INSERTED.id_ticket VALUES (?, ?, ?)
         """
+        cursor = self._db.conectar()
 
         try:
             logger.info("Creando un nuevo ticket de insumo")
-            cursor = self._db.conectar()
             cursor.ejecutar(query, (nombre_maquina, self._obtener_tipo_reporte(), fecha_actual))
             id_ticket = cursor.obtener_una()
             cursor.confirmar()
@@ -198,6 +200,8 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         except Exception as exc:
             logger.exception("Error creando un nuevo ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la creación de ticket de insumo %s", str(exc)) from exc
+        finally:
+            cursor.cerrar()
 
     def _obtener_ticket_insumo(self) -> int:
         try:
