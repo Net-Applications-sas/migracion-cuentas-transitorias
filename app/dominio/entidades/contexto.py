@@ -11,9 +11,9 @@ class ContextoEjecucion:
     id_ticket: int
 
 
-@dataclass(frozen=True)
+@dataclass()
 class ContextoApp:
     configuracion: ConfiguracionApp
     basedatos: PuertoBaseDatos
     notificador: ServicioNotificacion
-    ctx_ejecucion: ContextoEjecucion
+    ctx_ejecucion: ContextoEjecucion | None = None

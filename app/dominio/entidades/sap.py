@@ -21,3 +21,9 @@ class SesionSap:
     esta_conectado: bool
     pid: int  # PID del proceso activo
     id_sesion: str | None = None
+
+
+@dataclass(frozen=True)
+class CampoSap:
+    path: str
+    valor: str

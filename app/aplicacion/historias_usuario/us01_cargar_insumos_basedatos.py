@@ -24,12 +24,10 @@ logger = logging.getLogger(__name__)
 
 
 class CargueInsumosDBUS01(HistoriaUsuario):
-    """docstring for CargueInsumosDBUSH."""
-
     # Se realiza el mapeo por el nombre de la hoja en el archivo insumo
     # Y el nombre de la tabla en la base de datos
     _MAPEO_HOJA_A_TABLA = {
-        "CORREOS": "correos",
+        "calendario-cierre": "calendario_cierre",
         # todo: agregar más mapeos dependiendo de las hojas de excel y las tablas
     }
     codigo_hu = "HU01"
@@ -58,12 +56,16 @@ class CargueInsumosDBUS01(HistoriaUsuario):
 
             cursor = self._basedatos.conectar()
             try:
+                # Elimina todo el contenido de la tabla actual para disponer el nuevo contenido
                 cursor.ejecutar(f"TRUNCATE TABLE {esquema}.{nombre_tabla}")
+
                 if tabla.filas:
-                    cols = ", ".join(tabla.columnas)
+                    # Normalizar nombre de columnas cuando tienen espacios
+                    cols = ", ".join(col.replace(" ", "_") for col in tabla.columnas)
                     placeholders = ", ".join("?" for _ in tabla.columnas)
                     sql = f"INSERT INTO {esquema}.{nombre_tabla} ({cols}) VALUES ({placeholders})"
                     cursor.ejecutar_muchos(consulta=sql, parametros=tabla.filas)
+
                 # Si falla, no es recomendable haber realizado el truncate
                 # Ya que se podría quedar sin información
                 cursor.confirmar()

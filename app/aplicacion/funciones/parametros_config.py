@@ -4,10 +4,7 @@ modelo Pydantic `ConfiguracionApp` (app/domain/config_schema.py).
 
 La tabla `parametros` solo necesita las columnas `nombre` y `valor`.
 El tipo de cada parámetro ya no se guarda en la base de datos: vive
-únicamente en `ConfiguracionApp`, como única fuente de verdad.
-
-# todo: revisar los correos para asignación de notificaciones
-"""
+únicamente en `ConfiguracionApp`, como única fuente de verdad."""
 
 import logging
 

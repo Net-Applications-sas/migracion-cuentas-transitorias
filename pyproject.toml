@@ -5,7 +5,9 @@ description = "Proceso de migración cuenta transitoria de RPA de AA a Python sc
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
+    "babel>=2.18.0",
     "exchangelib>=5.6.0",
+    "holidays-co>=1.1.3",
     "jinja2>=3.1.6",
     "openpyxl>=3.1.5",
     "pandas>=3.0.3",
