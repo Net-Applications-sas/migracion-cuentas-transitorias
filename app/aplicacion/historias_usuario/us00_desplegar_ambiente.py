@@ -44,10 +44,12 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         self._crear_carpetas(carpetas_a_crear)
 
         if self._config.DEPURAR_LOGS:  # Se activa unicamente con la bandera
-            self._depurar_logs(
-                carpeta_logs=Path(self._config.root.logs.carpeta_raiz),
-                dias_permanencia=self._config.TIEMPO_DIAS_DEPURAR_LOG,
-            )
+            carpeta_logs = Path(self._config.root.logs.carpeta_raiz)
+            dias_permanencia = self._config.TIEMPO_DIAS_DEPURAR_LOG
+            carpeta_temporal = Path(self._config.FOLDER_LOCAL) / self._config.RUTA_TEMPORALES
+
+            self._depurar_logs(carpeta_logs, dias_permanencia)
+            self._depurar_elementos_temporales(carpeta_temporal, dias_permanencia)
 
         # Validar el archivo de insumo inicial
         archivo_insumo = f"{self._config.RUTA_INPUT}\\{self._config.NOMBRE_INSUMO}.xlsx"
@@ -269,9 +271,26 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             raise ErrorHojasFaltanteEnArchivoInsumo(archivo.name, hojas_faltantes)
 
     @staticmethod
-    def _depurar_elementos_temporales():
-        # todo: validar la necesidad de la implementación de esta función
-        ...
+    def _depurar_elementos_temporales(carpeta_temporal: Path, dias_permanencia: int):
+        # Iterar sobre la carpeta temporal para obtener los elementos y sub-elementos
+        for elemento in carpeta_temporal.rglob("*"):
+            logger.info("Validando elemento temporal: %s", elemento.name)
+            fecha_creacion_str = re.search(r"(\d{8})", elemento.name)
+            if fecha_creacion_str is None:
+                logger.debug("No se encontró el patrón de fecha para comparar permanencia")
+                continue
+
+            try:
+                fecha_creacion_dte = datetime.strptime(fecha_creacion_str.group(), "%d%m%Y")
+            except Exception:
+                logger.warning("La fecha [%s] no coincide con formato ddmmyyyy", fecha_creacion_str)
+                continue
+
+            dias_diferencia = (datetime.now() - fecha_creacion_dte).days
+            if dias_diferencia >= dias_permanencia:
+                if elemento.is_file() or elemento.is_symlink():
+                    elemento.unlink()
+                    logger.debug("Elemento temporal [%s] eliminado correctamente", elemento.name)
 
     @staticmethod
     def _validar_hojas_faltantes_insumo(archivo: pd.ExcelFile, hojas: list[str]) -> list[str]:
