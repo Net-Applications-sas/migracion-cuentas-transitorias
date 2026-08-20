@@ -1,5 +1,6 @@
-import time
+import json
 from logging import getLogger
+from pathlib import Path
 
 from app.aplicacion.funciones.descargar_reporte_sap import (
     ConfigDescargarReporte,
@@ -7,13 +8,14 @@ from app.aplicacion.funciones.descargar_reporte_sap import (
 )
 from app.aplicacion.funciones.login_sap import LoginSapFuncion
 from app.aplicacion.funciones.programar_job_sap import ConfigProgramadorJob, ProgramadorJobSap
+from app.aplicacion.funciones.utilidades_historias_usuario import UtilidadesHU
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.sap import CredencialesSap
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 from app.infraestructura.erp.sap_gui import SapInteraccionesAdaptador
 from app.infraestructura.erp.sap_sesion import SapGuiScriptingAdapter
-from app.libreria.excepciones import ErrorRpa
+from app.libreria.excepciones import ErrorReporteTransitoriaCancelado, ErrorRpa
 from app.libreria.reintentos import reintentar
 
 logger = getLogger(__name__)
@@ -29,6 +31,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         self._contexto_app = contexto_app
         self._db = contexto_app.basedatos
         self._esquema = config.root.base_datos.esquema
+        self._utilshu = UtilidadesHU(config=config, db=self._db)
 
     def ejecutar(self) -> None:
         # Validar que el contexto de ejecución fue asignado por HU00/US00
@@ -50,33 +53,57 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
     # Sub-funciones para programar y descargar reporte de transitoria en Sap
     def _actializar_revision_usuario_db(self) -> None:
         query = f"UPDATE {self._esquema}.ticket_insumo SET revision_usuario = ? WHERE id_ticket = ?"
+        cursor = self._db.conectar()
 
         try:
-            cursor = self._db.conectar()
             cursor.ejecutar(consulta=query, parametros=(self._id_ticket,))
             cursor.confirmar()
         except Exception as exc:
             msg = f"Error actualizando el campo de revision usuario en la base de datos {str(exc)}"
             raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
 
     def _programar_y_descargar_reporte(
         self, programador: ProgramadorJobSap, descargar: DescargarReporteTransitoria
     ) -> None:
-        # todo: manejar sub estados internos en la hu mediante json para controlar subactividades
-        for i in range(1, self._config.CANTIDAD_INTENTOS):  # Hasta 3 intentos (parametrizable)
-            try:
-                # 1. Programar Job en Sap usando la transacción asignada en la configuración
-                # 2. Esperar a que termine el Job en Sap
-                # 3. Descargar el reporte generado en Sap
-                # programador.programar_job_sap()
-                descargar.descargar_reporte()
-            except Exception as exc:
-                msg = f"Error generando el reporte de la transitoria {str(exc)}"
-                logger.exception(msg)
-                if i == self._config.CANTIDAD_INTENTOS:
-                    logger.info("Cantidad de intentos permitidos se ha agotado sin tener reporte")
-                    raise ErrorRpa(msg) from exc
-                time.sleep(self._config.DELAY_ALTO)  # Esperar tiempo prudente para nuevo intento
+        # Obtener el contexto de la histora de usuario
+        resultado = self._utilshu.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
+        contexto = resultado if resultado else '{"programacion": 0, "descarga": 0, "ruta":""}'
+        contexto_dict: dict = json.loads(contexto)
+
+        @reintentar(veces=self._config.CANTIDAD_INTENTOS, segundos_espera=self._config.DELAY_ALTO)
+        def _intento() -> None:
+            # 1. Programar Job en Sap usando la transacción asignada en la configuración
+            # 2. Esperar a que termine el Job en Sap
+            # 3. Descargar el reporte generado en Sap
+            if contexto_dict["programacion"] == 0:
+                programador.programar_job_sap()
+                contexto_dict["programacion"] = 1
+                self._utilshu.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto_dict)
+
+            if contexto_dict["descarga"] == 0:
+                try:
+                    ruta = descargar.descargar_reporte()
+                except ErrorReporteTransitoriaCancelado:
+                    # El job fue cancelado en sap, se necesita iniciar una nueva descarga
+                    contexto_dict["programacion"] = 0
+                    self._utilshu.actualizar_contexto_hu(
+                        self.codigo_hu, self._id_ticket, contexto_dict
+                    )
+                    raise  # El decorador intenta nuevamente un ciclo completo
+
+                if not Path(ruta).exists():
+                    raise ErrorRpa(f"El reporte transitoria {ruta} no encontrado localmente")
+                contexto_dict["descarga"], contexto_dict["ruta"] = 1, ruta
+                self._utilshu.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto_dict)
+
+        try:
+            _intento()
+        except Exception as exc:
+            msg = f"Error generando el reporte de la transitoria {str(exc)}"
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
 
     @reintentar()
     def _obtener_sesion_sap(self) -> SapInteraccionesAdaptador:
