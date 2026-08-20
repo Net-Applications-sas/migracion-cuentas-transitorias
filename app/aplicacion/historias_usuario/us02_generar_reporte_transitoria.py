@@ -1,4 +1,5 @@
 import json
+from enum import StrEnum
 from logging import getLogger
 from pathlib import Path
 
@@ -21,10 +22,14 @@ from app.libreria.reintentos import reintentar
 logger = getLogger(__name__)
 
 
+# Configuración de constantes
+class TipoRevisionUsuario(StrEnum):
+    INFORME = "INFORME"
+
+
 # Lógica de actividades principal para descargar reporte transitoria
 class ProgramacionReporteSapUS02(HistoriaUsuario):
     codigo_hu = "HU02"
-    TIPO_REVISION_USUARIO = "INFORME"  # cambiar dependiendo del tipo de reporte a gestionar
 
     def __init__(self, config: ConfiguracionApp, contexto_app: ContextoApp) -> None:
         self._config = config
@@ -56,7 +61,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         cursor = self._db.conectar()
 
         try:
-            cursor.ejecutar(consulta=query, parametros=(self._id_ticket,))
+            cursor.ejecutar(query, parametros=(TipoRevisionUsuario.INFORME, self._id_ticket))
             cursor.confirmar()
         except Exception as exc:
             msg = f"Error actualizando el campo de revision usuario en la base de datos {str(exc)}"
