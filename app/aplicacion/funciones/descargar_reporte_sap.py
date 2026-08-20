@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from enum import IntEnum, StrEnum
 from logging import getLogger
-from pathlib import Path
 
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.puertos.base_datos import PuertoBaseDatos
@@ -78,7 +77,7 @@ class DescargarReporteTransitoria:
         self._sap = config_descargar_transitoria.sap
 
     # Flujo principal para decargar el reporte de la transitoria en sap
-    def descargar_reporte(self) -> None:
+    def descargar_reporte(self) -> str:
         logger.info("Descargando reporte transitoria desde SAP...")
         # 1. Iniciar transacción para descargar el reporte de transitoria
         # 2. Consultar fecha de programación del reporte
@@ -91,14 +90,7 @@ class DescargarReporteTransitoria:
 
         logger.info(f"Reporte descargado y guardado en: {ruta}")
         self._sap.simular_key(vkey=VKey.TERMINAR_TRANSACCION)
-
-        if not Path(ruta).exists():
-            raise ErrorRpa(f"Archivo {ruta} no encontrado localmente, por favor valide existencia")
-
-    # Sub-funciones para descargar el reporte transitoria
-    def _actualizar_contexto_hu02(self) -> None:
-        # todo: actializar el contexto de las historias de usuario después de generado el reporte
-        ...
+        return ruta
 
     def _esperar_generacion_reporte_sap(self, fecha_programacion) -> None:
         fecha_disponible = fecha_programacion + timedelta(minutes=self._config.ESPERA_REPORTE)
@@ -126,7 +118,7 @@ class DescargarReporteTransitoria:
             if estado == EstadoReporte.CANCELADO:
                 # -3 por las filas que ocupan los encabezados y los campos en blanco de la tabla
                 logger.warning("El reporte de la fila %s fue cancelado", fila)
-                raise ErrorReporteTransitoriaCancelado(f"Reporte previamente en la fila {fila}")
+                raise ErrorReporteTransitoriaCancelado(f"Reporte en fila {fila} cancelado")
 
     def _obtener_estado_reporte(self, fila: int) -> str:
         return self._sap.obtener_campo(SelectoresSap.ESTADO_REPORTE.format(fila=fila))
