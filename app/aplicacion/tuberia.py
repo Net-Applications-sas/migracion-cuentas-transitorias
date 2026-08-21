@@ -3,7 +3,7 @@ fin del proceso completo."""
 
 import logging
 
-from app.aplicacion.funciones.utilidades_historias_usuario import UtilidadesHU
+from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
 
@@ -18,7 +18,7 @@ class Tuberia:
         self._ctx_app = ctx_app
         self._base_datos = ctx_app.basedatos
         self._esquema = ctx_app.configuracion.root.base_datos.esquema
-        self._utils_hu = UtilidadesHU(self._config, self._base_datos)
+        self._utilsdb = UtilidadesDB(self._config, self._base_datos)
 
     def ejecutar(self) -> int:
         # Mensaje necesario para tracking de resultados
@@ -55,7 +55,7 @@ class Tuberia:
                 logger.info("Fin ejecución historia de usuario: %s", hu.nombre)
 
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
-                    self._utils_hu.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
+                    self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
             except Exception as exc:
                 logger.error("Error en la historia de usuario '%s'", hu.nombre)
                 logger.error("Mensaje de error %s", str(exc))
