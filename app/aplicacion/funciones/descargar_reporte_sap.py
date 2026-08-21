@@ -5,6 +5,7 @@ from datetime import datetime, time, timedelta
 from enum import IntEnum, StrEnum
 from logging import getLogger
 
+from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.sap import SapInteraccionesPuerto
@@ -67,14 +68,15 @@ class ConfigDescargarReporte:
 class DescargarReporteTransitoria:
     FILA_INICIO_TABLA = 3
     INCREMENTO_PAGINAS = 400
-    NOMBRE_ARCHIVO_DEFAULT = "TransitoriaConsolidadoBase_{fecha}.xls"
+    NOMBRE_ARCHIVO_DEFAULT = "TransitoriaConsolidadoBase_{fecha}.csv"
 
     def __init__(self, config_descargar_transitoria: ConfigDescargarReporte) -> None:
         self._config = config_descargar_transitoria.config
         self._esquema = self._config.root.base_datos.esquema
-        self._idticket = config_descargar_transitoria.ticket
+        self._id_ticket = config_descargar_transitoria.ticket
         self._db = config_descargar_transitoria.db
         self._sap = config_descargar_transitoria.sap
+        self._utils_db = UtilidadesDB(self._config, self._db)
 
     # Flujo principal para decargar el reporte de la transitoria en sap
     def descargar_reporte(self) -> str:
@@ -82,7 +84,7 @@ class DescargarReporteTransitoria:
         # 1. Iniciar transacción para descargar el reporte de transitoria
         # 2. Consultar fecha de programación del reporte
         self._sap.iniciar_transaccion(self._config.TRANSACCION_HISTORIAL)
-        fecha_programacion = self._consultar_fecha_programacion()
+        fecha_programacion = self._utils_db._consultar_fecha_programacion(self._id_ticket)
         self._esperar_generacion_reporte_sap(fecha_programacion)
         fila_reporte = self._buscar_fila_reporte_sap(fecha_programacion)
         self._esperar_hasta_terminado(fila_reporte)
@@ -199,21 +201,3 @@ class DescargarReporteTransitoria:
 
     def _confirmar_descarga(self) -> None:
         self._sap.simular_key(VKey.ENTER)
-
-    def _consultar_fecha_programacion(self) -> datetime:
-        query = f"SELECT marca_programacion FROM {self._esquema}.ticket_insumo WHERE id_ticket = ?"
-
-        try:
-            resultado = self._db.seleccionar(consulta=query, parametros=(self._idticket,))
-            if not resultado:
-                raise ValueError("No se encontro fecha programación: ticket=[%s]", self._idticket)
-
-            fecha = resultado[0][0]
-            if not isinstance(fecha, datetime):
-                raise TypeError(f"Se esperaba datetime, se recibió {type(resultado)}")
-
-            return fecha
-        except Exception as exc:
-            msg = f"Error al consultar la fecha de programación del reporte en SAP: {exc}"
-            logger.exception(msg)
-            raise ErrorRpa(msg) from exc
