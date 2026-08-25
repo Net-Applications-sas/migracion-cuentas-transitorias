@@ -1,5 +1,5 @@
 import json
-from enum import StrEnum
+from enum import IntEnum, StrEnum
 from logging import getLogger
 from pathlib import Path
 
@@ -27,8 +27,19 @@ class TipoRevisionUsuario(StrEnum):
     INFORME = "INFORME"
 
 
+class SelectoresSap:
+    CONFIRMAR_ELIMINACION = "wnd[1]/usr/btnSPOP-OPTION1"
+
+
+class VKeys(IntEnum):
+    SELECCIONAR_TODOS = 5
+    ELIMINAR_JOBS = 14
+    TERMINAR_TRANSACCION = 15
+
+
 # Lógica de actividades principal para descargar reporte transitoria
 class ProgramacionReporteSapUS02(HistoriaUsuario):
+    MENSAJE_SIN_JOBS = "Seleccione una entrada válida para la consulta"
     codigo_hu = "HU02"
 
     def __init__(self, config: ConfiguracionApp, contexto_app: ContextoApp) -> None:
@@ -45,6 +56,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
 
         self._id_ticket = self._contexto_app.ctx_ejecucion.id_ticket
         sap_interaccion = self._obtener_sesion_sap()  # Retorna el objeto COM con la sesión
+        self._limpiar_historial_jobs(sap_interaccion)  # Limpia todo el historial antes programar
 
         programador = ConfigProgramadorJob(self._config, self._id_ticket, self._db, sap_interaccion)
         programador_reporte = ProgramadorJobSap(programador)
@@ -53,10 +65,30 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         descargar_reporte = DescargarReporteTransitoria(descargar)
 
         self._programar_y_descargar_reporte(programador_reporte, descargar_reporte)
-        self._actializar_revision_usuario_db()
+        self._actualizar_revision_usuario_db()
 
     # Sub-funciones para programar y descargar reporte de transitoria en Sap
-    def _actializar_revision_usuario_db(self) -> None:
+    def _limpiar_historial_jobs(self, sap: SapInteraccionesAdaptador) -> None:
+        logger.info("Limpiando historial de jobs generados en sap")
+
+        try:
+            sap.iniciar_transaccion(self._config.TRANSACCION_HISTORIAL)
+            sap.simular_key(vkey=VKeys.SELECCIONAR_TODOS)
+            sap.simular_key(vkey=VKeys.ELIMINAR_JOBS)
+
+            # Captura mensaje de la barra de estado para validar si algún error
+            msg_estado = sap.obtener_texto_barra_estado()
+            if msg_estado == self.MENSAJE_SIN_JOBS:
+                return
+
+            sap.clic(id_elemento=SelectoresSap.CONFIRMAR_ELIMINACION)
+            logger.info("Historial de jobs limpiado correctamente")
+        except Exception as exc:
+            logger.warning("Error limpiando el historial de jobs en sap %s", exc)
+        finally:  # Termina la transacción independiente del resultado
+            sap.simular_key(vkey=VKeys.TERMINAR_TRANSACCION)
+
+    def _actualizar_revision_usuario_db(self) -> None:
         query = f"UPDATE {self._esquema}.ticket_insumo SET revision_usuario = ? WHERE id_ticket = ?"
         cursor = self._db.conectar()
 
