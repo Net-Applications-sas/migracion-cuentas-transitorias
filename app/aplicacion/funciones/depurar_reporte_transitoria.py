@@ -23,23 +23,43 @@ class DepurarReporteTransitoria:
             ErrorReporteTransitoriaNoEncontrado(f"Ruta reporte {self._reporte}")
 
         reporte = self._leer_archivo(self._reporte)
-        reporte_limpio = self._eliminar_filas_no_necesarias(df=reporte)
-        ruta_final = Path(self._config.RUTA_TEMPORALES) / self._nombre_reporte
-        logger.info("Archivo temporal depurado correctamente %s", ruta_final)
-        reporte_limpio.to_excel(ruta_final, self._config.NOMBRE_HOJA_REPORTE_LIMPIO, index=False)
-        return ruta_final
+        reporte_limpio = self._eliminar_filas_y_columnas_innecesarias(df=reporte)
+        reporte = self._completar_tipos_de_datos(df=reporte_limpio)
+        ruta = Path(self._config.FOLDER_LOCAL) / self._config.RUTA_TEMPORALES / self._nombre_reporte
+        logger.info("Archivo temporal depurado correctamente %s", ruta)
+        reporte.to_excel(ruta, sheet_name=self._config.NOMBRE_HOJA_REPORTE_LIMPIO, index=False)
+        return ruta
 
     # Sub-metodos necesarios para la limpiexa necesaria del archivo
     @staticmethod
-    def _eliminar_filas_no_necesarias(df: pd.DataFrame) -> pd.DataFrame:
+    def _completar_tipos_de_datos(df: pd.DataFrame) -> pd.DataFrame:
+        # Eliminar la primera fila
+        valor_total = df["Importe en ML"].iloc[0]
+        df = df.drop(index=0).reset_index(drop=True)
+        df.loc[0, "TotalImporteEnML"] = valor_total
+
+        # Corregir tipo de dato en columna de posición
+        df["ITEM"] = pd.to_numeric(df["ITEM"], errors="coerce")
+
+        # Corregir espacios internos en columna importe en ML
+        df["Importe en ML"] = df["Importe en ML"].astype(str).str.replace(r"\s", "", regex=True)
+        return df
+
+    @staticmethod
+    def _eliminar_filas_y_columnas_innecesarias(df: pd.DataFrame) -> pd.DataFrame:
+        # Crear mascara para filtrar el reporte
         mask = df["Pos"].astype(str).str.strip().eq("Pos") & df["Año"].astype(str).str.contains(
             "Año|Ano", case=False, na=False
         )
         df = df[~mask].copy()
-        df = df.dropna(how="all")
-        df["Importe en ML"] = pd.to_numeric(df["Importe en ML"], errors="coerce")
-        df = df.rename(columns={"Unnamed: 4": "ITEM"})
 
+        # Complementar campos vacios de posición
+        df = df.dropna(how="all")
+        df = df.rename(columns={"Unnamed: 4": "ITEM"})
+        df["ITEM"] = df["ITEM"].fillna(df["Pos"])
+        df.drop(columns=["Pos"], inplace=True)  # Elimina la columna de posición no necesaria
+
+        df["Importe en ML"] = pd.to_numeric(df["Importe en ML"], errors="coerce")
         return df.sort_values(by=["Importe en ML"], ascending=True).reset_index(drop=True)
 
     def _leer_archivo(self, ruta: Path) -> pd.DataFrame:
@@ -49,4 +69,5 @@ class DepurarReporteTransitoria:
             encoding="latin1",
             skiprows=self._config.FILAS_NO_NECESARIAS_REPORTE,
             usecols=self._config.COLUMNAS_REPORTE_TRANSITORIA,
+            skipinitialspace=True,
         )
