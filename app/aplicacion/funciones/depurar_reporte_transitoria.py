@@ -25,10 +25,12 @@ class DepurarReporteTransitoria:
         reporte = self._leer_archivo(self._reporte)
         reporte_limpio = self._eliminar_filas_y_columnas_innecesarias(df=reporte)
         reporte = self._completar_tipos_de_datos(df=reporte_limpio)
+
         ruta = Path(self._config.FOLDER_LOCAL) / self._config.RUTA_TEMPORALES / self._nombre_reporte
-        logger.info("Archivo temporal depurado correctamente %s", ruta)
         reporte.to_excel(ruta, sheet_name=self._config.NOMBRE_HOJA_REPORTE_LIMPIO, index=False)
-        return ruta
+
+        logger.info("Archivo temporal depurado correctamente %s", ruta)
+        return ruta  # Objeto tipo Path con la ubicación del archivo depurado
 
     # Sub-metodos necesarios para la limpiexa necesaria del archivo
     @staticmethod
