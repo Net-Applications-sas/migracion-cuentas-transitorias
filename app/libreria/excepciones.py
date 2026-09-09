@@ -38,6 +38,14 @@ class ErrorReporteTransitoriaCancelado(ErrorInsumoNoEncontrado):
         )
 
 
+class ErrorReporteTransitoriaNoEncontrado(ErrorInsumoNoEncontrado):
+    def __init__(self, msg: str) -> None:
+        super().__init__(
+            f"""El reporte de transitoria no ha sido encontrado en la ruta local, se procede a una 
+            nueva descarga de este mismo. Detalles %s {msg}"""
+        )
+
+
 class ErrorHojasFaltanteEnArchivoInsumo(ErrorRpa):
     def __init__(self, insumo: str, hojas: list[str]) -> None:
         hojas_faltantes = ", ".join(hojas)

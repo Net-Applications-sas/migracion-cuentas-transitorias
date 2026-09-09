@@ -9,7 +9,7 @@ from app.aplicacion.funciones.descargar_reporte_sap import (
 )
 from app.aplicacion.funciones.login_sap import LoginSapFuncion
 from app.aplicacion.funciones.programar_job_sap import ConfigProgramadorJob, ProgramadorJobSap
-from app.aplicacion.funciones.utilidades_historias_usuario import UtilidadesHU
+from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.sap import CredencialesSap
@@ -47,7 +47,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         self._contexto_app = contexto_app
         self._db = contexto_app.basedatos
         self._esquema = config.root.base_datos.esquema
-        self._utilshu = UtilidadesHU(config=config, db=self._db)
+        self._utilsdb = UtilidadesDB(config=config, db=self._db)
 
     def ejecutar(self) -> None:
         # Validar que el contexto de ejecución fue asignado por HU00/US00
@@ -105,7 +105,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         self, programador: ProgramadorJobSap, descargar: DescargarReporteTransitoria
     ) -> None:
         # Obtener el contexto de la histora de usuario
-        resultado = self._utilshu.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
+        resultado = self._utilsdb.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
         contexto = resultado if resultado else '{"programacion": 0, "descarga": 0, "ruta":""}'
         contexto_dict: dict = json.loads(contexto)
 
@@ -117,7 +117,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
             if contexto_dict["programacion"] == 0:
                 programador.programar_job_sap()
                 contexto_dict["programacion"] = 1
-                self._utilshu.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto_dict)
+                self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto_dict)
 
             if contexto_dict["descarga"] == 0:
                 try:
@@ -125,7 +125,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
                 except ErrorReporteTransitoriaCancelado:
                     # El job fue cancelado en sap, se necesita iniciar una nueva descarga
                     contexto_dict["programacion"] = 0
-                    self._utilshu.actualizar_contexto_hu(
+                    self._utilsdb.actualizar_contexto_hu(
                         self.codigo_hu, self._id_ticket, contexto_dict
                     )
                     raise  # El decorador intenta nuevamente un ciclo completo
@@ -133,7 +133,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
                 if not Path(ruta).exists():
                     raise ErrorRpa(f"El reporte transitoria {ruta} no encontrado localmente")
                 contexto_dict["descarga"], contexto_dict["ruta"] = 1, ruta
-                self._utilshu.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto_dict)
+                self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto_dict)
 
         try:
             _intento()

@@ -18,6 +18,7 @@ from app.aplicacion.historias_usuario.us01_cargar_insumos_basedatos import Cargu
 from app.aplicacion.historias_usuario.us02_generar_reporte_transitoria import (
     ProgramacionReporteSapUS02,
 )
+from app.aplicacion.historias_usuario.us14_generar_informe_base import GenerarInformeBaseUS14
 from app.aplicacion.tuberia import Tuberia
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
@@ -30,6 +31,7 @@ def principal() -> int:
         DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
         CargueInsumosDBUS01(config=ctx.configuracion, db=ctx.basedatos),
         ProgramacionReporteSapUS02(config=ctx.configuracion, contexto_app=ctx),
+        GenerarInformeBaseUS14(contexto_app=ctx),
     ]
     tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
     return tuberia.ejecutar()  # Punto de partida para la ejecución | PIPELINE inicial

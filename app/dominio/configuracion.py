@@ -65,6 +65,9 @@ class ConfiguracionApp(BaseModel):
     TRANSACCION_HISTORIAL: str
     TIEMPO_PROGRAMACION: int
     ESPERA_REPORTE: int
+    FILAS_NO_NECESARIAS_REPORTE: int
+    COLUMNAS_REPORTE_TRANSITORIA: list[str]
+    NOMBRE_HOJA_REPORTE_LIMPIO: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")

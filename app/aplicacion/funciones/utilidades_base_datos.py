@@ -1,4 +1,5 @@
 import json
+from datetime import datetime
 from logging import getLogger
 
 from app.dominio.configuracion import ConfiguracionApp
@@ -8,7 +9,7 @@ from app.libreria.excepciones import ErrorRpa
 logger = getLogger(__name__)
 
 
-class UtilidadesHU:
+class UtilidadesDB:
     def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos) -> None:
         self._config = config
         self._esquema = config.root.base_datos.esquema
@@ -61,3 +62,21 @@ class UtilidadesHU:
             raise ErrorRpa(msg) from exc
         finally:
             cursor.cerrar()
+
+    def _consultar_fecha_programacion(self, id_ticket: int) -> datetime:
+        query = f"SELECT marca_programacion FROM {self._esquema}.ticket_insumo WHERE id_ticket = ?"
+
+        try:
+            resultado = self._db.seleccionar(consulta=query, parametros=(id_ticket,))
+            if not resultado:
+                raise ValueError("No se encontro fecha programación: ticket=[%s]", id_ticket)
+
+            fecha = resultado[0][0]
+            if not isinstance(fecha, datetime):
+                raise TypeError(f"Se esperaba datetime, se recibió {type(resultado)}")
+
+            return fecha
+        except Exception as exc:
+            msg = f"Error al consultar la fecha de programación del reporte en SAP: {exc}"
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
