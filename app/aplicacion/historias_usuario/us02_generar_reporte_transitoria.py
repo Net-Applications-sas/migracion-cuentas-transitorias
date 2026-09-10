@@ -1,5 +1,5 @@
 import json
-from enum import IntEnum, StrEnum
+from enum import IntEnum
 from logging import getLogger
 from pathlib import Path
 
@@ -23,10 +23,6 @@ logger = getLogger(__name__)
 
 
 # Configuración de constantes
-class TipoRevisionUsuario(StrEnum):
-    INFORME = "INFORME"
-
-
 class SelectoresSap:
     CONFIRMAR_ELIMINACION = "wnd[1]/usr/btnSPOP-OPTION1"
 
@@ -65,7 +61,6 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         descargar_reporte = DescargarReporteTransitoria(descargar)
 
         self._programar_y_descargar_reporte(programador_reporte, descargar_reporte)
-        self._actualizar_revision_usuario_db()
 
     # Sub-funciones para programar y descargar reporte de transitoria en Sap
     def _limpiar_historial_jobs(self, sap: SapInteraccionesAdaptador) -> None:
@@ -87,19 +82,6 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
             logger.warning("Error limpiando el historial de jobs en sap %s", exc)
         finally:  # Termina la transacción independiente del resultado
             sap.simular_key(vkey=VKeys.TERMINAR_TRANSACCION)
-
-    def _actualizar_revision_usuario_db(self) -> None:
-        query = f"UPDATE {self._esquema}.ticket_insumo SET revision_usuario = ? WHERE id_ticket = ?"
-        cursor = self._db.conectar()
-
-        try:
-            cursor.ejecutar(query, parametros=(TipoRevisionUsuario.INFORME, self._id_ticket))
-            cursor.confirmar()
-        except Exception as exc:
-            msg = f"Error actualizando el campo de revision usuario en la base de datos {str(exc)}"
-            raise ErrorRpa(msg) from exc
-        finally:
-            cursor.cerrar()
 
     def _programar_y_descargar_reporte(
         self, programador: ProgramadorJobSap, descargar: DescargarReporteTransitoria
