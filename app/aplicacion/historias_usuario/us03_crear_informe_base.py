@@ -19,7 +19,7 @@ logger = getLogger(__name__)
 class GenerarInformeBaseUS14(HistoriaUsuario):
     NOMBRE_INFORME_TRANSITORIA = "TransitoriaConsolidadoBaseInforme_{fecha}.xlsx"
     CONTEXTO_BASE = '{"depuracion": {"estado": 0, "ruta": ""}}'
-    codigo_hu = "HU14"
+    codigo_hu = "HU03"
 
     def __init__(self, contexto_app: ContextoApp) -> None:
         self._ctx_app = contexto_app
