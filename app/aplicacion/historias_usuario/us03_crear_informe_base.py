@@ -38,14 +38,14 @@ class GenerarInformeBaseUS14(HistoriaUsuario):
         # 1. Limpieza de archivo reporte descargado temporalmente
         reporte = self._obtener_reporte_transitoria()
         depurar_reporte = DepurarReporteTransitoria(reporte, self._nombre_reporte, self._config)
-        # 2. Actualización en la base de datos
-        # 3. Subir archivo a el FTP
-        # 4. Programación y/o generación de informe general
-        #   4.1. Programación de reporte en SAP
-        #   4.2. Esperar a que el reporte se generé
-        # 5. Cargar el informe de transitorio en la base de datos
-        #   5.1. Descargar informe de FTP a ruta local
-        #   5.2. Actualizar tablas en la base de datos
+
+        # 2. Descarga de información usando las transacciones (TX) de SAP y sus diferentes tablas
+        # 2.1 Descarga de información en sap corporativo y sap salud
+        # 3. Alamacenamiento de la información en la base de datos
+        # 4. Lectura de tablas para consolidar información en archivo final
+        # 5. Aplicar nuevas reglas del informe
+        # 5.1 Conexión con macros precreadas Aplicar nuevas reglas del informe
+        # 6. Generación final de informe
 
         # Obtener el contexto de la historia de usuario
         resultado = self._utilsdb.obtener_contexto_hu(self.codigo_hu, id_ticket=self._id_ticket)

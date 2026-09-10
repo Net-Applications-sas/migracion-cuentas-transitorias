@@ -18,7 +18,7 @@ from app.aplicacion.historias_usuario.us01_cargar_insumos_basedatos import Cargu
 from app.aplicacion.historias_usuario.us02_generar_reporte_transitoria import (
     ProgramacionReporteSapUS02,
 )
-from app.aplicacion.historias_usuario.us14_generar_informe_base import GenerarInformeBaseUS14
+from app.aplicacion.historias_usuario.us03_crear_informe_base import GenerarInformeBaseUS14
 from app.aplicacion.tuberia import Tuberia
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
