@@ -1,6 +1,7 @@
 import logging
 from pathlib import Path
 
+from app.aplicacion.funciones import obtener_correos_insumo
 from app.aplicacion.funciones.parametros_config import ConexionBasedatos
 from app.aplicacion.notificaciones.servicio_notificacion import ServicioNotificacion
 from app.dominio.configuracion import ConfiguracionRoot
@@ -25,7 +26,7 @@ class ArranqueBot:
             config = cargador_bd.obtener_base_datos_config(config_raiz=config_raiz)
             raiz_logs = Path(config_raiz.logs.carpeta_raiz)
             configurar_logging(raiz_logs / "logs_auditoria", raiz_logs / "capturas_pantalla")
-            notificador = cls._configurar_correo(config_raiz, cargador_bd, config)
+            notificador = cls._configurar_correo(config_raiz, config)
             contexto = ContextoApp(config, base_datos, notificador)
         except Exception as exc:
             logger.exception("Fallo durante el arranque del asistente digital %s", exc)
@@ -35,9 +36,7 @@ class ArranqueBot:
         return contexto
 
     @staticmethod
-    def _configurar_correo(
-        config_raiz: ConfiguracionRoot, cargador_bd: ConexionBasedatos, config
-    ) -> ServicioNotificacion:
+    def _configurar_correo(config_raiz: ConfiguracionRoot, config) -> ServicioNotificacion:
         config_ews = ConfigRemitenteCorreo(
             id_cliente=config_raiz.ews.id_cliente,
             id_tenant=config_raiz.ews.id_tenant,
@@ -45,5 +44,5 @@ class ArranqueBot:
             secreto=config_raiz.ews.secreto,
             servidor=config_raiz.ews.servidor,
         )
-        correos_to, correos_cc = cargador_bd.obtener_correos_notificacion()
+        correos_to, correos_cc = obtener_correos_insumo.obtener_correos_notificacion(config)
         return ServicioNotificacion(RemitenteCorreoEWS(config_ews), config, correos_to, correos_cc)

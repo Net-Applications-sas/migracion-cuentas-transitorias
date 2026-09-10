@@ -57,8 +57,11 @@ class Tuberia:
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
                     self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
             except Exception as exc:
-                logger.error("Error en la historia de usuario '%s'", hu.nombre)
-                logger.error("Mensaje de error %s", str(exc))
+                logger.warning("Error en la historia de usuario '%s'", hu.nombre)
+                # Se captura el error para notifcarlo por medio de mensaje
+                # todo: enviar por correo captura de pantalla en caso de eventual error
+                captura_error = logger.error("Mensaje de error %s", str(exc))
+                print("Error captura de error algmacenada en la siguiente ruta:", captura_error)
 
                 self._notificador.notificar(
                     asunto=str(self._config.NOTIFICACION_ERROR),

@@ -1,6 +1,6 @@
 import logging
 import re
-from datetime import date, datetime, timedelta
+from datetime import datetime, timedelta
 from enum import StrEnum
 from pathlib import Path
 
@@ -15,7 +15,6 @@ from app.libreria.excepciones import (
     ErrorInsumoNoEncontrado,
     ErrorRpa,
 )
-from app.libreria.utils import obtener_nombre_mes
 
 
 class TipoReporte(StrEnum):
@@ -138,60 +137,21 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc
 
-    def _obtener_fecha_procesamiento_bot(self) -> date:
-        # 1. Obtiene el mes -1 a la fecha actual
-        # 2. Hacer consulta en la tabla de calendario cierre usando el mes obtenido
-        nombre_mes = obtener_nombre_mes(mes_anterior=1)
-        q = f"SELECT fecha_procesamiento_bot FROM {self._esquema}.calendario_cierre WHERE meses = ?"
-
-        try:
-            fecha_procesar = self._db.seleccionar(consulta=q, parametros=(nombre_mes,))
-            logger.debug("Fecha de procesamiento encontrada para el mes: %s", nombre_mes)
-            if not fecha_procesar:
-                raise ErrorRpa("No se encontró fecha de procesamiento para el mes: %s", nombre_mes)
-
-            fecha_procesar = fecha_procesar[0][0]
-            if not isinstance(fecha_procesar, date):
-                raise TypeError(f"Se esperaba un tipo date. Se recibió un {type(fecha_procesar)}")
-
-            return fecha_procesar
-        except Exception as exc:
-            logger.exception("Error validando si es reporte de cierre %s", exc)
-            raise ValueError("Error validando si es reporte de cierre") from exc
-
-    def _obtener_bandera_cierre(self, fecha_procesar: date) -> bool:
-        query = """
-        WITH Fecha AS (SELECT CAST(? AS DATE) AS fecha) SELECT 1 FROM Fecha WHERE 
-        (GETDATE() BETWEEN EOMONTH(GETDATE(), -1) AND fecha AND MONTH(GETDATE()) = MONTH(fecha) AND 
-        YEAR(GETDATE()) = YEAR(fecha)) OR CAST(GETDATE() AS DATE) = fecha
-        """
-
-        try:
-            bandera = self._db.seleccionar(consulta=query, parametros=(fecha_procesar,))
-            return bool(bandera[0][0] if bandera else False)
-        except Exception as exc:
-            logger.exception("Error validando la bandera para saber si es reporte cierre: %s", exc)
-            raise ErrorRpa("Error validando la bandera para saber si es reporte cierre") from exc
-
-    def _obtener_tipo_reporte(self) -> TipoReporte:
-        fecha_procesamiento: date = self._obtener_fecha_procesamiento_bot()
-        es_fecha_cierre: bool = self._obtener_bandera_cierre(fecha_procesar=fecha_procesamiento)
-        return TipoReporte.CIERRE if es_fecha_cierre else TipoReporte.INTERNO
-
     def _crear_nuevo_ticket(self) -> int:
         import socket
 
         nombre_maquina: str = socket.gethostname()
         fecha_actual: datetime = datetime.now()
+
         query = f"""
-        INSERT INTO {self._esquema}.ticket_insumo (maquina, tipo_reporte, fecha_reporte)
-        OUTPUT INSERTED.id_ticket VALUES (?, ?, ?)
+        INSERT INTO {self._esquema}.ticket_insumo (maquina, fecha_reporte)
+        OUTPUT INSERTED.id_ticket VALUES (?, ?)
         """
         cursor = self._db.conectar()
 
         try:
             logger.info("Creando un nuevo ticket de insumo")
-            cursor.ejecutar(query, (nombre_maquina, self._obtener_tipo_reporte(), fecha_actual))
+            cursor.ejecutar(consulta=query, parametros=(nombre_maquina, fecha_actual))
             id_ticket = cursor.obtener_una()
             cursor.confirmar()
 

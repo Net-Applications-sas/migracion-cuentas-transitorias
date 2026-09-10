@@ -3,9 +3,6 @@ de insumos hacía la base de datos, se asegura que todo este actualizado
 para la ejecución del asistente ditital. En caso de no estarlo se debe reportar
 a los usuarios interesados.
 
-# todo: validar las tablas que se requieren actualizar en la base de datos
-# CALENDARIO CIERRE, ORG COMPRAS, CTRO LOGISTICO, GERENCIA, DIVISIONES,
-# USER HIPOCONSUMO, CORREOS, ASIGNACION
 # todo: actualizar las que se toman del excel de insumo (usar truncate)
 # todo: actualizar las que se toman directamente desde SAP (usar truncate)
 """
@@ -24,17 +21,21 @@ logger = logging.getLogger(__name__)
 
 
 class CargueInsumosDBUS01(HistoriaUsuario):
-    # Se realiza el mapeo por el nombre de la hoja en el archivo insumo
-    # Y el nombre de la tabla en la base de datos
-    _MAPEO_HOJA_A_TABLA = {
-        "calendario-cierre": "calendario_cierre",
-        # todo: agregar más mapeos dependiendo de las hojas de excel y las tablas
-    }
     codigo_hu = "HU01"
 
     def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos):
         self._config = config
         self._basedatos = db
+
+    @property
+    def _mapeo_hoja_a_tabla(self) -> dict[str, str]:
+        """Realiza el mapeo intermedio de los nombres de las hojas del archivo de insumos vs el
+        nombre de las tablas en la base de datos. Util para evitar bottlenecks en caso de cambio de
+        formato de nombramiento en hojas de insumo vs tablas.
+
+        Retorna: diccionario con el mapeo hoja -> tabla
+        """
+        return {self._config.NOMBRE_HOJA_CORREOS: self._config.NOMBRE_TABLA_CORREOS}
 
     def ejecutar(self) -> None:
         self._actualizar_insumos_basedatos()
@@ -44,8 +45,8 @@ class CargueInsumosDBUS01(HistoriaUsuario):
         esquema = self._config.root.base_datos.esquema
 
         # Iterar todas las hojas permitidas para realizar el mapeo de información
-        for hoja in self._MAPEO_HOJA_A_TABLA:
-            nombre_tabla = self._MAPEO_HOJA_A_TABLA.get(hoja)
+        for hoja in self._mapeo_hoja_a_tabla:
+            nombre_tabla = self._mapeo_hoja_a_tabla.get(hoja)
             if nombre_tabla is None:
                 logger.warning("Hoja %s no contiene mapeo a la db, se omite", hoja)
                 continue

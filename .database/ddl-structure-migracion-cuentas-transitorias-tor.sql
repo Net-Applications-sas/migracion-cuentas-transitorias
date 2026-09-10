@@ -46,10 +46,7 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.ticket_insumo (
 	estado 					BIT NOT NULL DEFAULT 0, -- 0=ticket abierto, 1=ticket cerrado
 	maquina 				VARCHAR(100) NOT NULL, -- Unico parametro necesario para generar nuevo registro
 	observaciones 			VARCHAR(100) NULL,
-	revision_usuario 		VARCHAR(100) NULL,
-	tipo_reporte 			VARCHAR(100) NOT NULL, -- todo: crear validación para restringir tipos de reporte
 	fecha_reporte           DATETIME NULL,
-	cierre					BIT NOT NULL DEFAULT 0, -- Valor booleano
 	marca_programacion  	DATETIME NULL, -- Formato: yyyy-MM-dd HH:mm:ss
 	
 	-- Adición de contraints

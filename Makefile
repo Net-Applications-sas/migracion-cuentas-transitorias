@@ -28,15 +28,24 @@ fix:
 	ruff check --fix $(FLAGS)
 
 clean:
-	@echo "Deleting python, ruff and pytest cache..."
+	@echo Deleting Python, Ruff and Pytest cache...
+
+	@if exist .pytest_cache rmdir /s /q .pytest_cache
+	@if exist .ruff_cache rmdir /s /q .ruff_cache
+
+	@for /d /r app %%d in (__pycache__) do @if exist "%%d" rmdir /s /q "%%d"
+
+	@echo All items have been deleted
+
+# This commands works for running in linix or macOS
+# 	@echo "Deleting python, ruff and pytest cache..."
 	
-	@find app -type d -name "__pycache__" -exec rm -rf {} +
+# 	@find app -type d -name "__pycache__" -exec rm -rf {} +
 
-	@rm -rf .pytest_cache
-	@rm -rf .ruff_cache
+# 	@rm -rf .pytest_cache
+# 	@rm -rf .ruff_cache
 
-	@echo "All items has ben deleted"
-
+# 	@echo "All items has ben deleted"
 
 # *Commands to work with development tools
 git-graph:
