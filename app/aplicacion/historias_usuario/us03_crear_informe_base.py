@@ -1,5 +1,7 @@
 import json
 import shutil
+from collections.abc import Callable
+from enum import IntEnum
 from logging import getLogger
 from pathlib import Path
 
@@ -12,13 +14,20 @@ from app.libreria.reintentos import reintentar
 
 logger = getLogger(__name__)
 
+
 # Configuración de constantes y variables locales
+class EstadoInterno(IntEnum):
+    COMPLETADO = 1
+    PENDIENTE = 0
 
 
 # Clase principal para la generación del informe general
 class GenerarInformeBaseUS14(HistoriaUsuario):
     NOMBRE_INFORME_TRANSITORIA = "TransitoriaConsolidadoBaseInforme_{fecha}.xlsx"
-    CONTEXTO_BASE = '{"depuracion": {"estado": 0, "ruta": ""}}'
+    # El contexto base corresponde a una plantilla para indicar la sub actividad de la HU
+    # El contexto general o final debería tener las siguientes sub-actividades:
+    # depuracion: {estado: int, ruta: str}
+    CONTEXTO_BASE = '{"depuracion": {}}'
     codigo_hu = "HU03"
 
     def __init__(self, contexto_app: ContextoApp) -> None:
@@ -30,44 +39,61 @@ class GenerarInformeBaseUS14(HistoriaUsuario):
 
     # Metódo publico para la generación del informe
     def ejecutar(self) -> None:
-        if self._ctx_app.ctx_ejecucion is None:
-            raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
+        """Activdades que se ejecutan en esta historia de usuario:
 
-        self._id_ticket = self._ctx_app.ctx_ejecucion.id_ticket
+        1. Limpieza de archivo reporte descargado temporalmente
+        2. Descarga de información usando las transacciones (TX) de SAP y sus diferentes tablas
+        2.1 Descarga de información en sap corporativo y sap salud
+        3. Alamacenamiento de la información en la base de datos
+        4. Lectura de tablas para consolidar información en archivo final
+        5. Aplicar nuevas reglas del informe
+        5.1 Conexión con macros precreadas Aplicar nuevas reglas del informe
+        6. Generación final de informe
+        """
+        self._id_ticket = self._obtener_id_ticket()
+        contexto = self._cargar_contexto()
 
-        # 1. Limpieza de archivo reporte descargado temporalmente
-        reporte = self._obtener_reporte_transitoria()
-        depurar_reporte = DepurarReporteTransitoria(reporte, self._nombre_reporte, self._config)
+        sub_actividades: list[tuple[str, Callable[[dict], None]]] = [
+            ("depuracion", self._depurar_reporte),
+        ]
 
-        # 2. Descarga de información usando las transacciones (TX) de SAP y sus diferentes tablas
-        # 2.1 Descarga de información en sap corporativo y sap salud
-        # 3. Alamacenamiento de la información en la base de datos
-        # 4. Lectura de tablas para consolidar información en archivo final
-        # 5. Aplicar nuevas reglas del informe
-        # 5.1 Conexión con macros precreadas Aplicar nuevas reglas del informe
-        # 6. Generación final de informe
-
-        # Obtener el contexto de la historia de usuario
-        resultado = self._utilsdb.obtener_contexto_hu(self.codigo_hu, id_ticket=self._id_ticket)
-        contexto = resultado if resultado else self.CONTEXTO_BASE
-        contexto_dict = json.loads(contexto)
-
-        @reintentar(self._config.CANTIDAD_INTENTOS)
-        def _intento() -> None:
-            if contexto_dict["depuracion"]["estado"] == 0:
-                ruta = depurar_reporte.depurar_reporte_transitoria()
-                shutil.copy2(ruta, self._config.RUTA_OUTPUT)  # Generar una copia en output
-                contexto_dict["depuracion"]["ruta"] = str(ruta)
-                contexto_dict["depuracion"]["estado"] = 1
-
-        try:  # Ejecución de sub-función con actividades principalesa
-            _intento()
+        try:
+            for nombre, accion in sub_actividades:
+                self._ejecutar_paso(contexto, nombre, accion)
         except Exception as exc:
-            msg = f"Error en la ejecución actividades de HU14. {exc}"
+            msg = f"Error en la ejecución actividades de HU03. {exc}"
             logger.exception(msg)
             raise ErrorRpa(msg) from exc
-        finally:  # Actualización de contexto independientemente del resultado de ejecución
-            self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto_dict)
+
+    # Infraestructura interna de la historia de usuario
+    def _obtener_id_ticket(self) -> int:
+        ctx_ejecucion = self._ctx_app.ctx_ejecucion
+        if ctx_ejecucion is None:
+            raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
+
+        return ctx_ejecucion.id_ticket
+
+    def _cargar_contexto(self) -> dict:
+        contexto = self._utilsdb.obtener_contexto_hu(self.codigo_hu, id_ticket=self._id_ticket)
+        return json.loads(contexto or self.CONTEXTO_BASE)
+
+    def _ejecutar_paso(self, contexto: dict, nombre: str, accion: Callable[[dict], None]) -> None:
+        sub_contexto = contexto.setdefault(nombre, {"estado": EstadoInterno.PENDIENTE})
+        if sub_contexto["estado"] == EstadoInterno.COMPLETADO:
+            logger.info(f"Paso '{nombre}' ya completado. Se omite su ejecución.")
+            return
+
+        reintentar(self._config.CANTIDAD_INTENTOS)(accion)(sub_contexto)
+        sub_contexto["estado"] = EstadoInterno.COMPLETADO
+        self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto)
+
+    # Sub actividades de negocio
+    def _depurar_reporte(self, contexto: dict) -> None:
+        reporte = self._obtener_reporte_transitoria()
+        depurador = DepurarReporteTransitoria(reporte, self._nombre_reporte, self._config)
+        ruta = depurador.depurar_reporte_transitoria()
+        shutil.copy2(ruta, self._config.RUTA_OUTPUT)  # Generar una copia en output
+        contexto["ruta"] = str(ruta)
 
     # Sub-metodos que realizan actividades relacionadas a la generación del informe general
     def _obtener_reporte_transitoria(self) -> Path:
