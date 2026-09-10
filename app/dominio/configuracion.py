@@ -68,6 +68,8 @@ class ConfiguracionApp(BaseModel):
     FILAS_NO_NECESARIAS_REPORTE: int
     COLUMNAS_REPORTE_TRANSITORIA: list[str]
     NOMBRE_HOJA_REPORTE_LIMPIO: str
+    NOMBRE_HOJA_CORREOS: str
+    NOMBRE_TABLA_CORREOS: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")

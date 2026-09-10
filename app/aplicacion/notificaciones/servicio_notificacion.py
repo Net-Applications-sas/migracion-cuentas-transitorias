@@ -30,9 +30,7 @@ class ServicioNotificacion:
         self._copia = cc
 
     def _enviar(self, asunto: str, cuerpo: str) -> None:
-        correo = Correo(
-            asunto=asunto, cuerpo=cuerpo, para=self._destinatarios, cc=self._copia
-        )
+        correo = Correo(asunto=asunto, cuerpo=cuerpo, para=self._destinatarios, cc=self._copia)
         try:
             self._remitente.enviar(correo)
         except Exception:

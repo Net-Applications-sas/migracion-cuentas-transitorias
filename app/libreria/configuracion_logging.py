@@ -28,6 +28,7 @@ def configurar_logging(
     LoggerCaptura.nombre_usuario = nombre_usuario.upper()
 
     logging.setLoggerClass(LoggerCaptura)
+    _actualizar_loggers_existentes()
     LoggerCaptura.directorio_capturas = capturas_pantalla
 
     manejador_archivo = ManejadorArchivoDiario(directorio_logs=auditoria)
@@ -38,6 +39,15 @@ def configurar_logging(
     raiz.setLevel(nivel)
     raiz.addHandler(manejador_archivo)
     logger.info("Logging configurado con nivel %s", nivel)
+
+
+def _actualizar_loggers_existentes() -> None:
+    """Aplica la clase configurada a loggers creados antes del arranque."""
+    for logger_existente in logging.Logger.manager.loggerDict.values():
+        if isinstance(logger_existente, logging.Logger) and not isinstance(
+            logger_existente, LoggerCaptura
+        ):
+            logger_existente.__class__ = LoggerCaptura
 
 
 class FormateadorUnaLinea(logging.Formatter):
@@ -135,7 +145,4 @@ class ManejadorArchivoDiario(logging.FileHandler):
         return datetime.now().strftime("%Y%m%d")
 
     def _construir_nombre(self, fecha: str) -> Path:
-        return (
-            self.directorio_logs
-            / f"LOG_{self.nombre_equipo}_{self.nombre_usuario}_{fecha}.log"
-        )
+        return self.directorio_logs / f"LOG_{self.nombre_equipo}_{self.nombre_usuario}_{fecha}.log"
