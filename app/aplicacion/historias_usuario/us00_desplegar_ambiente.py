@@ -5,11 +5,12 @@ from enum import StrEnum
 from pathlib import Path
 
 import pandas as pd
+from typing_extensions import override
 
 from app.aplicacion.funciones.parametros_config import ConfiguracionApp
 from app.dominio.entidades.contexto import ContextoApp, ContextoEjecucion
 from app.dominio.puertos.base_datos import PuertoBaseDatos
-from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
+from app.dominio.puertos.interfaces.us import HistoriaUsuario
 from app.libreria.excepciones import (
     ErrorHojasFaltanteEnArchivoInsumo,
     ErrorInsumoNoEncontrado,
@@ -34,6 +35,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         self._contexto_app = ctx
         self._esquema = config.root.base_datos.esquema
 
+    @override
     def ejecutar(self) -> None:
         # Carpetas locales de ejecución
         root = self._config.FOLDER_LOCAL

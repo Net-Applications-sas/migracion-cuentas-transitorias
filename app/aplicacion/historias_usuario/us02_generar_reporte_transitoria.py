@@ -3,6 +3,8 @@ from enum import IntEnum
 from logging import getLogger
 from pathlib import Path
 
+from typing_extensions import override
+
 from app.aplicacion.funciones.descargar_reporte_sap import (
     ConfigDescargarReporte,
     DescargarReporteTransitoria,
@@ -12,7 +14,7 @@ from app.aplicacion.funciones.programar_job_sap import ConfigProgramadorJob, Pro
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.contexto import ContextoApp
-from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
+from app.dominio.puertos.interfaces.us import HistoriaUsuario
 from app.infraestructura.erp.sap_gui import SapInteraccionesAdaptador
 from app.libreria.excepciones import ErrorReporteTransitoriaCancelado, ErrorRpa
 from app.libreria.reintentos import reintentar
@@ -43,6 +45,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         self._esquema = config.root.base_datos.esquema
         self._utilsdb = UtilidadesDB(config=config, db=self._db)
 
+    @override
     def ejecutar(self) -> None:
         # Validar que el contexto de ejecución fue asignado por HU00/US00
         if self._contexto_app.ctx_ejecucion is None:
