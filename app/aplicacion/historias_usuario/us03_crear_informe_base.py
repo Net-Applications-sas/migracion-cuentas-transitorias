@@ -5,10 +5,16 @@ from enum import IntEnum
 from logging import getLogger
 from pathlib import Path
 
+from typing_extensions import override
+
 from app.aplicacion.funciones.depurar_reporte_transitoria import DepurarReporteTransitoria
+from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
+from app.aplicacion.funciones.transacciones.nit import TransaccionNIT
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
-from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
+from app.dominio.puertos.interfaces.transaccion import Transaccion
+from app.dominio.puertos.interfaces.us import HistoriaUsuario
+from app.dominio.puertos.sap import SapInteraccionesPuerto
 from app.libreria.excepciones import ErrorRpa
 from app.libreria.reintentos import reintentar
 
@@ -22,12 +28,8 @@ class EstadoInterno(IntEnum):
 
 
 # Clase principal para la generación del informe general
-class GenerarInformeBaseUS14(HistoriaUsuario):
+class GenerarInformeBaseUS03(HistoriaUsuario):
     NOMBRE_INFORME_TRANSITORIA = "TransitoriaConsolidadoBaseInforme_{fecha}.xlsx"
-    # El contexto base corresponde a una plantilla para indicar la sub actividad de la HU
-    # El contexto general o final debería tener las siguientes sub-actividades:
-    # depuracion: {estado: int, ruta: str}
-    CONTEXTO_BASE = '{"depuracion": {}}'
     codigo_hu = "HU03"
 
     def __init__(self, contexto_app: ContextoApp) -> None:
@@ -38,6 +40,7 @@ class GenerarInformeBaseUS14(HistoriaUsuario):
         self._utilsdb = UtilidadesDB(self._config, self._db)
 
     # Metódo publico para la generación del informe
+    @override
     def ejecutar(self) -> None:
         """Activdades que se ejecutan en esta historia de usuario:
 
@@ -55,6 +58,7 @@ class GenerarInformeBaseUS14(HistoriaUsuario):
 
         sub_actividades: list[tuple[str, Callable[[dict], None]]] = [
             ("depuracion", self._depurar_reporte),
+            ("descarga_informacion", self._descargar_informacion),
         ]
 
         try:
@@ -75,7 +79,7 @@ class GenerarInformeBaseUS14(HistoriaUsuario):
 
     def _cargar_contexto(self) -> dict:
         contexto = self._utilsdb.obtener_contexto_hu(self.codigo_hu, id_ticket=self._id_ticket)
-        return json.loads(contexto or self.CONTEXTO_BASE)
+        return json.loads(contexto or "{}")
 
     def _ejecutar_paso(self, contexto: dict, nombre: str, accion: Callable[[dict], None]) -> None:
         sub_contexto = contexto.setdefault(nombre, {"estado": EstadoInterno.PENDIENTE})
@@ -95,6 +99,31 @@ class GenerarInformeBaseUS14(HistoriaUsuario):
         shutil.copy2(ruta, self._config.RUTA_OUTPUT)  # Generar una copia en output
         contexto["ruta"] = str(ruta)
 
+    def _descargar_informacion(self, contexto: dict) -> None:
+        # Se obtiene las sesiones de sap corporativo y sap salud para la descarga de información
+        root = self._config.root
+        conexiones: list[tuple[str, str]] = [
+            (root.sap.conexion_corporativo, root.sap.contrasena_corporativo),
+            (root.sap.conexion_salud, root.sap.contrasena_salud),
+        ]
+
+        for conexion, contrasena in conexiones:
+            # Iniciar sesión en SAP usando SAPGUIScripting y obtener el objeto COM con la sesión
+            sap = obtener_sesion_sap(self._config, conexion, contrasena)
+            self._ejectuar_transacciones(sap)
+
+    def _ejectuar_transacciones(self, sap: SapInteraccionesPuerto) -> None:
+        # Implementar la lógica para ejecutar las transacciones en SAP usando el objeto `sap`
+        trancacciones: list[Transaccion] = [TransaccionNIT()]
+
+        for transaccion in trancacciones:
+            transaccion.ejecutar()
+
+    @property
+    def _nombre_reporte(self) -> str:
+        fecha_reporte = self._utilsdb._consultar_fecha_programacion(id_ticket=self._id_ticket)
+        return self.NOMBRE_INFORME_TRANSITORIA.format(fecha=fecha_reporte.strftime("%d%m%Y"))
+
     # Sub-metodos que realizan actividades relacionadas a la generación del informe general
     def _obtener_reporte_transitoria(self) -> Path:
         contexto = self._utilsdb.obtener_contexto_hu(cod_hu="HU02", id_ticket=self._id_ticket)
@@ -103,8 +132,3 @@ class GenerarInformeBaseUS14(HistoriaUsuario):
 
         contexto_dict = json.loads(contexto)
         return Path(contexto_dict["ruta"])
-
-    @property
-    def _nombre_reporte(self) -> str:
-        fecha_reporte = self._utilsdb._consultar_fecha_programacion(id_ticket=self._id_ticket)
-        return self.NOMBRE_INFORME_TRANSITORIA.format(fecha=fecha_reporte.strftime("%d%m%Y"))
