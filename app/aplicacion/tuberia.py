@@ -5,7 +5,7 @@ import logging
 
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
-from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
+from app.dominio.puertos.interfaces.us import HistoriaUsuario
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +21,11 @@ class Tuberia:
         self._utilsdb = UtilidadesDB(self._config, self._base_datos)
 
     def ejecutar(self) -> int:
-        # Mensaje necesario para tracking de resultados
-        logger.info(self._config.root.logs.mensaje_inicio)
+        logger.info(
+            "%s | HU recibidas: %d",
+            self._config.root.logs.mensaje_inicio,
+            len(self._historias_usuario),
+        )
         # self._notificador.notificar(
         #     asunto=str(self._config.NOTIFICACION_INICIO),
         #     detalles=(
@@ -47,21 +50,23 @@ class Tuberia:
                 debe_ejecutar = es_hu00 or hu.codigo_hu in hu_activas
 
                 if not debe_ejecutar:
-                    logger.info("Historia de usuario %s no está activa, se omite", hu.nombre)
+                    logger.info(
+                        "HU omitida por configuración | codigo=%s | nombre=%s",
+                        hu.codigo_hu,
+                        hu.nombre,
+                    )
                     continue
 
-                logger.info("Inicio ejecución historia de usuario: %s", hu.nombre)
-                hu.ejecutar()  # Se ejecuta el contenido principal de cada hu con las actividades
-                logger.info("Fin ejecución historia de usuario: %s", hu.nombre)
+                logger.info("Inicio ejecución HU | codigo=%s | nombre=%s", hu.codigo_hu, hu.nombre)
+                hu.ejecutar()
+                logger.info("Fin ejecución HU | codigo=%s | nombre=%s", hu.codigo_hu, hu.nombre)
 
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
                     self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
             except Exception as exc:
-                logger.warning("Error en la historia de usuario '%s'", hu.nombre)
-                # Se captura el error para notifcarlo por medio de mensaje
-                # todo: enviar por correo captura de pantalla en caso de eventual error
-                captura_error = logger.error("Mensaje de error %s", str(exc))
-                print("Error captura de error algmacenada en la siguiente ruta:", captura_error)
+                logger.exception(
+                    "Fallo en HU | codigo=%s | nombre=%s | error=%s", hu.codigo_hu, hu.nombre, exc
+                )
 
                 self._notificador.notificar(
                     asunto=str(self._config.NOTIFICACION_ERROR),
@@ -84,5 +89,5 @@ class Tuberia:
         #     ),
         #     estado="completado",
         # )
-        logger.info(self._config.root.logs.mensaje_final)
+        logger.info("%s | codigo_salida=%d", self._config.root.logs.mensaje_final, codigo_salida)
         return codigo_salida
