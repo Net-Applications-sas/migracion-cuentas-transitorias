@@ -3,7 +3,7 @@ from pathlib import Path
 
 
 class Transaccion(ABC):
-    """Contrato que debe cumplir toda transacción para poder ser ejecutada por la Tuberia principal."""
+    """Contrato que debe cumplir toda transacción para poder ser ejecutada por la Tuberia ."""
 
     codigo_tx: str
 
