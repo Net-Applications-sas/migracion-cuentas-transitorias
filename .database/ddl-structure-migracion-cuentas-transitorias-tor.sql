@@ -90,8 +90,8 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.calendario_cierre (
 
 -- Tabla para almacenar la información de 
 CREATE TABLE RPA_QA.CuentaTransitoriaMig.nit(
-	documento_compras VARCHAR(MAX) PRIMARY KEY, 
-	razon_social VARCHAR(300) NOT NULL,
+	documento_compras VARCHAR(MAX), 
+	nit VARCHAR(300) NOT NULL,
 	organizacion_compras VARCHAR(300) NOT NULL,
 );
 
