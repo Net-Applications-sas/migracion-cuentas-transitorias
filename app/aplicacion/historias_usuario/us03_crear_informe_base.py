@@ -5,6 +5,7 @@ from enum import IntEnum
 from logging import getLogger
 from pathlib import Path
 
+import pandas as pd
 from typing_extensions import override
 
 from app.aplicacion.funciones.depurar_reporte_transitoria import DepurarReporteTransitoria
@@ -12,6 +13,7 @@ from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
 from app.aplicacion.funciones.transacciones.nit import TransaccionNIT
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
+from app.dominio.entidades.transaccion import ParametrosTransaccion
 from app.dominio.puertos.interfaces.transaccion import Transaccion
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
 from app.dominio.puertos.sap import SapInteraccionesPuerto
@@ -92,14 +94,14 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto)
 
     # Sub actividades de negocio
-    def _depurar_reporte(self, contexto: dict) -> None:
+    def _depurar_reporte(self, sub_contexto: dict) -> None:
         reporte = self._obtener_reporte_transitoria()
         depurador = DepurarReporteTransitoria(reporte, self._nombre_reporte, self._config)
         ruta = depurador.depurar_reporte_transitoria()
         shutil.copy2(ruta, self._config.RUTA_OUTPUT)  # Generar una copia en output
-        contexto["ruta"] = str(ruta)
+        sub_contexto["ruta"] = str(ruta)
 
-    def _descargar_informacion(self, contexto: dict) -> None:
+    def _descargar_informacion(self, sub_contexto: dict) -> None:
         # Se obtiene las sesiones de sap corporativo y sap salud para la descarga de información
         root = self._config.root
         conexiones: list[tuple[str, str]] = [
@@ -107,17 +109,72 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             (root.sap.conexion_salud, root.sap.contrasena_salud),
         ]
 
+        transacciones_gestionadas: list[str] = []
         for conexion, contrasena in conexiones:
             # Iniciar sesión en SAP usando SAPGUIScripting y obtener el objeto COM con la sesión
             sap = obtener_sesion_sap(self._config, conexion, contrasena)
-            self._ejectuar_transacciones(sap)
+            transacciones_gestionadas = self._ejectuar_transacciones(sap)
 
-    def _ejectuar_transacciones(self, sap: SapInteraccionesPuerto) -> None:
+        sub_contexto["transacciones_gestionadas"] = transacciones_gestionadas
+
+    def _ejectuar_transacciones(self, sap: SapInteraccionesPuerto) -> list[str]:
         # Implementar la lógica para ejecutar las transacciones en SAP usando el objeto `sap`
-        trancacciones: list[Transaccion] = [TransaccionNIT()]
+        parametros = ParametrosTransaccion(sap, self._config, self._db, id_ticket=self._id_ticket)
+        trancacciones: list[Transaccion] = [TransaccionNIT(parametros)]
 
+        transacciones_gestionadas: list[str] = []
         for transaccion in trancacciones:
-            transaccion.ejecutar()
+            archivo = transaccion.ejecutar()
+            # Realizar bulk insert en la tabla destinada para almacenar la información descargada
+            self._almacenar_informacion(archivo, archivo.stem)
+            transacciones_gestionadas.append(archivo.stem)
+
+        return transacciones_gestionadas
+
+    def _almacenar_informacion(self, archivo: Path, tabla: str) -> None:
+        esquema = self._config.root.base_datos.esquema
+        df = pd.read_csv(archivo, dtype=str).where(pd.notnull, None)
+
+        if df.empty:
+            logger.warning("El archivo %s está vacío. Tabla %s", archivo, tabla)
+            return
+
+        self._truncate_table(esquema, tabla)
+        columnas = list(df.columns)
+        filas = [tuple(fila) for fila in df.itertuples(index=False, name=None)]
+        query = self._generar_query(esquema, columnas, tabla)
+        cursor = self._db.conectar()
+
+        try:
+            cursor.ejecutar_muchos(consulta=query, parametros=filas)
+            cursor.confirmar()
+            logger.info("Se almacenaron %d registros en %s.%s", len(filas), esquema, tabla)
+        except Exception as exc:
+            cursor.revertir()
+            logger.exception("Error realizando bulk insert en %s. Error=[%s]", tabla, str(exc))
+            raise exc
+        finally:
+            cursor.cerrar()
+
+    def _truncate_table(self, esquema: str, tabla: str) -> None:
+        query = f"TRUNCATE TABLE {esquema}.{tabla}"
+        cursor = self._db.conectar()
+
+        try:
+            cursor.ejecutar(query)
+            cursor.confirmar()
+            logger.info("Tabla %s.%s truncada exitosamente", esquema, tabla)
+        except Exception as exc:
+            cursor.revertir()
+            logger.exception("Error truncando la tabla %s. Error=[%s]", tabla, str(exc))
+            raise exc
+        finally:
+            cursor.cerrar()
+
+    def _generar_query(self, esquema: str, columnas: list[str], tabla: str) -> str:
+        nombres_columnas = ", ".join(f"[{columna}]" for columna in columnas)
+        marcadores = ", ".join("?" for _ in columnas)
+        return f"INSERT INTO {esquema}.{tabla} ({nombres_columnas}) VALUES ({marcadores})"
 
     @property
     def _nombre_reporte(self) -> str:
@@ -132,3 +189,14 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
         contexto_dict = json.loads(contexto)
         return Path(contexto_dict["ruta"])
+
+
+if __name__ == "__main__":
+    from app.aplicacion.arranque import ArranqueBot
+    from app.dominio.entidades.contexto import ContextoEjecucion
+
+    contexto_app = ArranqueBot.arranque()
+    contexto_app.ctx_ejecucion = ContextoEjecucion(
+        historias_activas=[GenerarInformeBaseUS03.codigo_hu], id_ticket=7
+    )
+    GenerarInformeBaseUS03(contexto_app).ejecutar()
