@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from pathlib import Path
 
 
 class Transaccion(ABC):
@@ -12,6 +13,11 @@ class Transaccion(ABC):
         return self.__class__.__name__
 
     @abstractmethod
-    def ejecutar(self) -> None:
+    def ejecutar(self) -> Path:
         """Ejecuta la lógica de negocio de la transacción"""
+        raise NotImplementedError
+
+    @abstractmethod
+    def finalizar(self) -> None:
+        """Finaliza la transacción, liberando recursos y cerrando conexiones"""
         raise NotImplementedError
