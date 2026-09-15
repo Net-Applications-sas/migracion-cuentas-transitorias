@@ -21,11 +21,8 @@ class Tuberia:
         self._utilsdb = UtilidadesDB(self._config, self._base_datos)
 
     def ejecutar(self) -> int:
-        logger.info(
-            "%s | HU recibidas: %d",
-            self._config.root.logs.mensaje_inicio,
-            len(self._historias_usuario),
-        )
+        logger.info(self._config.root.logs.mensaje_inicio)
+        logger.info("%s | HU recibidas: %d", len(self._historias_usuario))
         # self._notificador.notificar(
         #     asunto=str(self._config.NOTIFICACION_INICIO),
         #     detalles=(
@@ -50,11 +47,7 @@ class Tuberia:
                 debe_ejecutar = es_hu00 or hu.codigo_hu in hu_activas
 
                 if not debe_ejecutar:
-                    logger.info(
-                        "HU omitida por configuración | codigo=%s | nombre=%s",
-                        hu.codigo_hu,
-                        hu.nombre,
-                    )
+                    logger.info("HU omitida por configuración | codigo=%s", hu.codigo_hu)
                     continue
 
                 logger.info("Inicio ejecución HU | codigo=%s | nombre=%s", hu.codigo_hu, hu.nombre)
@@ -64,9 +57,7 @@ class Tuberia:
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
                     self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
             except Exception as exc:
-                logger.exception(
-                    "Fallo en HU | codigo=%s | nombre=%s | error=%s", hu.codigo_hu, hu.nombre, exc
-                )
+                logger.exception("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
 
                 self._notificador.notificar(
                     asunto=str(self._config.NOTIFICACION_ERROR),
@@ -90,4 +81,5 @@ class Tuberia:
         #     estado="completado",
         # )
         logger.info("%s | codigo_salida=%d", self._config.root.logs.mensaje_final, codigo_salida)
+        logger.info(self._config.root.logs.mensaje_final)
         return codigo_salida
