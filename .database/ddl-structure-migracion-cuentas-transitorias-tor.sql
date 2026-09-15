@@ -16,6 +16,9 @@
  --------|------------|-------------|-----------------------------------------------
  0.0.1   | 03/08/2026 | AND3SIL4	| Creación componentes basicos base de datos.
 **************************************************************************************************/
+DECLARE @EsquemaDB VARCHAR;
+SET @EsquemaDB = "RPA_QA.CuentaTransitoria"
+
 
 -- CREACIÓN Y CONFIGURACIÓN DE ESQUEMA Y TABLAS BASE
 CREATE SCHEMA CuentaTransitoriaMig;
@@ -84,6 +87,14 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.calendario_cierre (
     fecha_liquidacion_impuestos_2 DATE NOT NULL,
     informe_extemporaneo NVARCHAR(10) NULL
 );
+
+-- Tabla para almacenar la información de 
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.nit(
+	documento_compras VARCHAR(MAX) PRIMARY KEY, 
+	razon_social VARCHAR(300) NOT NULL,
+	organizacion_compras VARCHAR(300) NOT NULL,
+);
+
 
 -- CREACIÓN DE PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
 CREATE TRIGGER trg_actualizar_ticket_insumo
