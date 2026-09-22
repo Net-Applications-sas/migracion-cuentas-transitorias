@@ -11,7 +11,7 @@ from holidays_co import is_holiday_date
 logger = logging.getLogger(__name__)
 
 
-def normalizar_datos_transaccion(
+def normalizar_datatx(
     ruta_archivo: str, cols: list[str], mapping: dict[str, str] | None = None
 ) -> None:
     """Normaliza la información del archivo descargado de SAP que viene en csv y lo deja listo
