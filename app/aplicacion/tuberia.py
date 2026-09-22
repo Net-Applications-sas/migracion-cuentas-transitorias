@@ -22,7 +22,7 @@ class Tuberia:
 
     def ejecutar(self) -> int:
         logger.info(self._config.root.logs.mensaje_inicio)
-        logger.info("%s | HU recibidas: %d", len(self._historias_usuario))
+        logger.info("HU recibidas: %d", len(self._historias_usuario))
         # self._notificador.notificar(
         #     asunto=str(self._config.NOTIFICACION_INICIO),
         #     detalles=(
