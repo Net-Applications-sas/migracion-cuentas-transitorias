@@ -106,7 +106,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         root = self._config.root
         conexiones: list[tuple[str, str]] = [
             (root.sap.conexion_corporativo, root.sap.contrasena_corporativo),
-            (root.sap.conexion_salud, root.sap.contrasena_salud),
+            # (root.sap.conexion_salud, root.sap.contrasena_salud), # todo: implementar IHP
         ]
 
         tabla = Path(self._config.NOMBRE_ARCHIVO_SALIDA).stem
@@ -198,7 +198,5 @@ if __name__ == "__main__":
     from app.dominio.entidades.contexto import ContextoEjecucion
 
     contexto_app = ArranqueBot.arranque()
-    contexto_app.ctx_ejecucion = ContextoEjecucion(
-        historias_activas=[GenerarInformeBaseUS03.codigo_hu], id_ticket=7
-    )
+    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=7)
     GenerarInformeBaseUS03(contexto_app).ejecutar()
