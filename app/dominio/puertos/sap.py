@@ -32,6 +32,10 @@ class SapInteraccionesPuerto(ABC):
         raise NotImplementedError
 
     @abstractmethod
+    def seleccionar_radio(self, id_radio: str) -> None:
+        raise NotImplementedError
+
+    @abstractmethod
     def clic(self, id_elemento: str) -> None:
         raise NotImplementedError
 

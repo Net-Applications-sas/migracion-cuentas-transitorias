@@ -8,7 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.dominio.entidades.base_datos import ModeloBaseDatos
 from app.dominio.entidades.correo import ConfigRemitenteCorreo
-from app.dominio.entidades.sap import CredencialesSap
+from app.dominio.entidades.sap import ConfigCredencialesSap
 
 _VALORES_VERDADEROS = {"true", "1", "si", "sí", "yes"}
 _VALORES_FALSOS = {"false", "0", "no"}
@@ -25,7 +25,7 @@ class ConfiguracionRoot(BaseSettings):
     base_datos: ModeloBaseDatos
     logs: ConfigLogging
     ews: ConfigRemitenteCorreo
-    sap: CredencialesSap
+    sap: ConfigCredencialesSap
 
     model_config = SettingsConfigDict(
         env_file=".env", env_file_encoding="utf-8", env_nested_delimiter="__"
@@ -70,6 +70,8 @@ class ConfiguracionApp(BaseModel):
     NOMBRE_HOJA_REPORTE_LIMPIO: str
     NOMBRE_HOJA_CORREOS: str
     NOMBRE_TABLA_CORREOS: str
+    TRANSACCION_SE: str
+    NOMBRE_ARCHIVO_SALIDA: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")

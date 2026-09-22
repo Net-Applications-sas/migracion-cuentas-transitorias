@@ -10,11 +10,12 @@ a los usuarios interesados.
 import logging
 
 import pandas as pd
+from typing_extensions import override
 
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.insumos import TablaInsumo
 from app.dominio.puertos.base_datos import PuertoBaseDatos
-from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
+from app.dominio.puertos.interfaces.us import HistoriaUsuario
 from app.libreria.excepciones import ErrorCargueInsumo
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ class CargueInsumosDBUS01(HistoriaUsuario):
         """
         return {self._config.NOMBRE_HOJA_CORREOS: self._config.NOMBRE_TABLA_CORREOS}
 
+    @override
     def ejecutar(self) -> None:
         self._actualizar_insumos_basedatos()
 

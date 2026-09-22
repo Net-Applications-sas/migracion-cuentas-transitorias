@@ -3,19 +3,19 @@ from enum import IntEnum
 from logging import getLogger
 from pathlib import Path
 
+from typing_extensions import override
+
 from app.aplicacion.funciones.descargar_reporte_sap import (
     ConfigDescargarReporte,
     DescargarReporteTransitoria,
 )
-from app.aplicacion.funciones.login_sap import LoginSapFuncion
+from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
 from app.aplicacion.funciones.programar_job_sap import ConfigProgramadorJob, ProgramadorJobSap
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.contexto import ContextoApp
-from app.dominio.entidades.sap import CredencialesSap
-from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
+from app.dominio.puertos.interfaces.us import HistoriaUsuario
 from app.infraestructura.erp.sap_gui import SapInteraccionesAdaptador
-from app.infraestructura.erp.sap_sesion import SapGuiScriptingAdapter
 from app.libreria.excepciones import ErrorReporteTransitoriaCancelado, ErrorRpa
 from app.libreria.reintentos import reintentar
 
@@ -45,13 +45,18 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         self._esquema = config.root.base_datos.esquema
         self._utilsdb = UtilidadesDB(config=config, db=self._db)
 
+    @override
     def ejecutar(self) -> None:
         # Validar que el contexto de ejecución fue asignado por HU00/US00
         if self._contexto_app.ctx_ejecucion is None:
             raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
 
         self._id_ticket = self._contexto_app.ctx_ejecucion.id_ticket
-        sap_interaccion = self._obtener_sesion_sap()  # Retorna el objeto COM con la sesión
+        sap_interaccion = obtener_sesion_sap(
+            config=self._config,
+            conexion=self._config.root.sap.conexion_corporativo,
+            contrasena=self._config.root.sap.contrasena_corporativo,
+        )  # Retorna el objeto COM con la sesión
         self._limpiar_historial_jobs(sap_interaccion)  # Limpia todo el historial antes programar
 
         programador = ConfigProgramadorJob(self._config, self._id_ticket, self._db, sap_interaccion)
@@ -123,16 +128,3 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
             msg = f"Error generando el reporte de la transitoria {str(exc)}"
             logger.exception(msg)
             raise ErrorRpa(msg) from exc
-
-    @reintentar()
-    def _obtener_sesion_sap(self) -> SapInteraccionesAdaptador:
-        sap_logon = SapGuiScriptingAdapter(ruta_local_sap=self._config.EJECUTABLE_SAP)
-        credenciales_sap = CredencialesSap(
-            nombre_conexion=self._config.root.sap.nombre_conexion,
-            cliente=self._config.root.sap.cliente,
-            usuario=self._config.root.sap.usuario,
-            contrasena=self._config.root.sap.contrasena,
-        )
-        # Iniciar sesión en SAP usando SAPGUIScripting.
-        sesion_sap = LoginSapFuncion(conector=sap_logon).ejecutar(credenciales=credenciales_sap)
-        return SapInteraccionesAdaptador(sesion_sap)

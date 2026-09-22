@@ -3,9 +3,19 @@ from typing import Any, Protocol
 
 
 @dataclass(frozen=True)
+class ConfigCredencialesSap:
+    conexion_corporativo: str
+    conexion_salud: str
+    cliente: str
+    usuario: str
+    contrasena_corporativo: str
+    contrasena_salud: str
+
+
+@dataclass(frozen=True)
 class CredencialesSap:
-    nombre_conexion: str  # Ejemplo: ERP=CORPORATIVO-CALIDAD
-    cliente: str  # Ejemplo: 410
+    nombre_conexion: str
+    cliente: str
     usuario: str
     contrasena: str
     lenguaje: str = "ES"

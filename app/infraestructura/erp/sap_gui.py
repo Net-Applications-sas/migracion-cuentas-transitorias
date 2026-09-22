@@ -39,6 +39,10 @@ class SapInteraccionesAdaptador(SapInteraccionesPuerto):
     def obtener_elemento(self, id_elemento: str):
         return self._sesion.findById(id_elemento)
 
+    def seleccionar_radio(self, id_radio: str) -> None:
+        """Selecciona un radio button de SAP."""
+        self._sesion.findById(id_radio).select()
+
     def seleccionar_tab(self, id_tab: str) -> None:
         """Selecciona un tab de SAP."""
         self._sesion.findById(id_tab).select()
