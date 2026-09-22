@@ -1,4 +1,3 @@
-import json
 import logging
 from enum import IntEnum, StrEnum
 from pathlib import Path
@@ -6,10 +5,10 @@ from pathlib import Path
 from typing_extensions import override
 
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
-from app.dominio.entidades.transaccion import ParametrosTransaccion
+from app.dominio.entidades.transaccion import MesajesErrorSap, ParametrosTransaccion
 from app.dominio.puertos.interfaces.transaccion import Transaccion
 from app.libreria.excepciones import ErrorRpa
-from app.libreria.utils import leer_archivo_excel, normalizar_datos_transaccion
+from app.libreria.utils import leer_archivo_excel, normalizar_datatx
 
 logger = logging.getLogger(__name__)
 
@@ -20,10 +19,6 @@ class VKey(IntEnum):
     CERRAR = 15
     GUARDAR_COMO = 20
     PEGAR_CLIPBOARD = 24
-
-
-class MesajesErrorSap(StrEnum):
-    FALTA_AUTORIZACION = "falta autorización"
 
 
 class SelectoresSap(StrEnum):
@@ -50,6 +45,7 @@ class TransaccionNIT(Transaccion):
         self._config = parametros.config
         self._utilsdb = UtilidadesDB(self._config, parametros.db)
         self._id_ticket = parametros.id_ticket
+        self._ruta_insumo = parametros.ruta_insumo
 
         if self._ruta_salida.exists():
             logger.info("Archivo salida existe, será sobrescrito | archivo=%s", self._ruta_salida)
@@ -57,19 +53,19 @@ class TransaccionNIT(Transaccion):
 
     @override
     def ejecutar(self) -> Path:
-        ruta_insumo = self._ruta_insumo()
         logger.info("Iniciando transacción NIT | transacción=%s", self._config.TRANSACCION_SE)
-        logger.debug("Leyendo documentos de compra desde %s", ruta_insumo)
+        logger.debug("Leyendo documentos de compra desde %s", self._ruta_insumo)
 
-        doc_compras = leer_archivo_excel(
-            str(ruta_insumo), self._config.NOMBRE_HOJA_REPORTE_LIMPIO, self.COLUMNAS_DOCUMENTO
+        data = leer_archivo_excel(
+            ruta=str(self._ruta_insumo),
+            hoja=self._config.NOMBRE_HOJA_REPORTE_LIMPIO,
+            columnas=self.COLUMNAS_DOCUMENTO,
         )
-        doc_compras.to_clipboard(index=False, header=False)
+        data.to_clipboard(index=False, header=False)
         self._ejecutar_consulta()
         self._exportar_resultado()
-        normalizar_datos_transaccion(
-            str(self._ruta_salida), list(self.COLUMNAS.keys()), self.COLUMNAS
-        )
+        normalizar_datatx(str(self._ruta_salida), list(self.COLUMNAS.keys()), self.COLUMNAS)
+
         logger.info("Transacción NIT finalizada | archivo=%s", self._ruta_salida)
         return self._ruta_salida
 
@@ -78,19 +74,10 @@ class TransaccionNIT(Transaccion):
         logger.info("Finalizando transacción NIT | transacción=%s", self._config.TRANSACCION_SE)
         self._sap.simular_key(VKey.CERRAR)
 
-    def _ruta_insumo(self) -> Path:
-        respuesta = self._utilsdb.obtener_contexto_hu(cod_hu="HU03", id_ticket=self._id_ticket)
-        contexto = json.loads(respuesta or "{}")
-
-        if not contexto.get("depuracion") or not contexto["depuracion"].get("ruta"):
-            raise ErrorRpa("Contexto de HU03 no contiene la ruta del archivo de insumo")
-
-        return Path(contexto["depuracion"]["ruta"])
-
     @property
     def _ruta_salida(self) -> Path:
         ruta_temporal = Path(self._config.FOLDER_LOCAL) / Path(self._config.RUTA_TEMPORALES)
-        return ruta_temporal / self._config.NOMBRE_ARCHIVO_SALIDA
+        return ruta_temporal / f"{self._config.NOMBRE_TMP_TX}.csv"
 
     def _ejecutar_consulta(self) -> None:
         logger.debug("Ejecutando consulta de tabla %s en SAP", self.TRANSACCION_TABLA)
