@@ -109,15 +109,18 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             (root.sap.conexion_salud, root.sap.contrasena_salud),
         ]
 
+        tabla = Path(self._config.NOMBRE_ARCHIVO_SALIDA).stem
+        self._truncate_table(self._esquema, tabla)
+
         transacciones_gestionadas: list[str] = []
         for conexion, contrasena in conexiones:
             # Iniciar sesión en SAP usando SAPGUIScripting y obtener el objeto COM con la sesión
             sap = obtener_sesion_sap(self._config, conexion, contrasena)
-            transacciones_gestionadas = self._ejectuar_transacciones(sap)
+            transacciones_gestionadas.extend(self._ejecutar_transacciones(sap))
 
         sub_contexto["transacciones_gestionadas"] = transacciones_gestionadas
 
-    def _ejectuar_transacciones(self, sap: SapInteraccionesPuerto) -> list[str]:
+    def _ejecutar_transacciones(self, sap: SapInteraccionesPuerto) -> list[str]:
         # Implementar la lógica para ejecutar las transacciones en SAP usando el objeto `sap`
         parametros = ParametrosTransaccion(sap, self._config, self._db, id_ticket=self._id_ticket)
         trancacciones: list[Transaccion] = [TransaccionNIT(parametros)]
@@ -139,7 +142,6 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             logger.warning("El archivo %s está vacío. Tabla %s", archivo, tabla)
             return
 
-        self._truncate_table(esquema, tabla)
         columnas = list(df.columns)
         filas = [tuple(fila) for fila in df.itertuples(index=False, name=None)]
         query = self._generar_query(esquema, columnas, tabla)
