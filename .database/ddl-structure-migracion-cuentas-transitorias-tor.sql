@@ -101,6 +101,12 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.razon_social(
 	razon_social VARCHAR(MAX) NOT NULL, 
 );
 
+-- Tabla para almacenar la denomicación de compras
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.denominacion_compras(
+	organizacion_compras VARCHAR(300) PRIMARY KEY,
+	denominacion_compras VARCHAR(MAX) NOT NULL, 
+);
+
 -- CREACIÓN DE PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
 CREATE TRIGGER trg_actualizar_ticket_insumo
 ON RPA_QA.CuentaTransitoriaMig.ticket_insumo
