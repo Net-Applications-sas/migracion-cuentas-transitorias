@@ -28,9 +28,7 @@ class SelectoresSap(StrEnum):
     BOTON_EJECUTAR_SELECCION = "wnd[1]/tbar[0]/btn[8]"
     CAMPO_MAX_SELECCION = "wnd[0]/usr/txtMAX_SEL"
     BOTON_EJECUTAR = "wnd[0]/tbar[1]/btn[8]"
-    RADIO_EXPORTAR_ARCHIVO = (
-        "wnd[1]/usr/subSUBSCREEN_STEPLOOP:SAPLSPO5:0150/sub:SAPLSPO5:0150/radSPOPLI-SELFLAG[1,0]"
-    )
+    RDIO = "wnd[1]/usr/subSUBSCREEN_STEPLOOP:SAPLSPO5:0150/sub:SAPLSPO5:0150/radSPOPLI-SELFLAG[1,0]"
     CAMPO_RUTA_EXPORTACION = "wnd[1]/usr/ctxtDY_PATH"
     CAMPO_NOMBRE_EXPORTACION = "wnd[1]/usr/ctxtDY_FILENAME"
 
@@ -39,6 +37,7 @@ class TransaccionNIT(Transaccion):
     TRANSACCION_TABLA = "EKKO"
     COLUMNAS_DOCUMENTO = ["Doc.compr."]
     COLUMNAS = {"EBELN": "documento_compras", "LIFNR": "nit", "EKORG": "organizacion_compras"}
+    codigo_tx = "nit"
 
     def __init__(self, parametros: ParametrosTransaccion) -> None:
         self._sap = parametros.sap
@@ -90,7 +89,7 @@ class TransaccionNIT(Transaccion):
 
     def _exportar_resultado(self) -> None:
         logger.debug("Exportando resultado de SAP | ruta=%s", self._ruta_salida)
-        self._sap.seleccionar_radio(SelectoresSap.RADIO_EXPORTAR_ARCHIVO)
+        self._sap.seleccionar_radio(SelectoresSap.RDIO)
         self._sap.clic(SelectoresSap.BOTON_CONFIRMAR)
         self._sap.llenar_campo(SelectoresSap.CAMPO_RUTA_EXPORTACION, str(self._ruta_salida.parent))
         self._sap.llenar_campo(SelectoresSap.CAMPO_NOMBRE_EXPORTACION, self._ruta_salida.name)
