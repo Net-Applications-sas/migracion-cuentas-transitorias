@@ -10,7 +10,9 @@ from typing_extensions import override
 
 from app.aplicacion.funciones.depurar_reporte_transitoria import DepurarReporteTransitoria
 from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
-from app.aplicacion.funciones.transacciones.razon_social import TransaccionRazonSocial
+from app.aplicacion.funciones.transacciones.denominacion_compras import (
+    TransaccionDenominacionCompras,
+)
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.transaccion import ParametrosTransaccion
@@ -139,7 +141,8 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         # Se listan todas las transacción que afectan a la vertical salud y corporativo
         trancacciones: list[Transaccion] = [
             # TransaccionNIT(parametros),
-            TransaccionRazonSocial(parametros),
+            # TransaccionRazonSocial(parametros),
+            TransaccionDenominacionCompras(parametros),
         ]
 
         transacciones_gestionadas: list[str] = []
