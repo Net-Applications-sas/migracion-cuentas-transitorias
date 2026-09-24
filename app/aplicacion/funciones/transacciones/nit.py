@@ -46,6 +46,7 @@ class TransaccionNIT(Transaccion):
         self._utilsdb = UtilidadesDB(self._config, parametros.db)
         self._id_ticket = parametros.id_ticket
         self._ruta_insumo = parametros.ruta_insumo
+        self._ruta_salida = self.get_ruta_salida(self._config)
 
         if self._ruta_salida.exists():
             logger.info("Archivo salida existe, será sobrescrito | archivo=%s", self._ruta_salida)
@@ -64,20 +65,10 @@ class TransaccionNIT(Transaccion):
         data.to_clipboard(index=False, header=False)
         self._ejecutar_consulta()
         self._exportar_resultado()
-        normalizar_datatx(str(self._ruta_salida), list(self.COLUMNAS.keys()), self.COLUMNAS)
+        normalizar_datatx(str(self.get_ruta_salida), list(self.COLUMNAS.keys()), self.COLUMNAS)
 
-        logger.info("Transacción NIT finalizada | archivo=%s", self._ruta_salida)
+        logger.info("Transacción NIT finalizada | archivo=%s", self.get_ruta_salida)
         return self._ruta_salida
-
-    @override
-    def finalizar(self) -> None:
-        logger.info("Finalizando transacción NIT | transacción=%s", self._config.TRANSACCION_SE)
-        self._sap.simular_key(VKey.CERRAR)
-
-    @property
-    def _ruta_salida(self) -> Path:
-        ruta_temporal = Path(self._config.FOLDER_LOCAL) / Path(self._config.RUTA_TEMPORALES)
-        return ruta_temporal / f"{self._config.NOMBRE_TMP_TX}.csv"
 
     def _ejecutar_consulta(self) -> None:
         logger.debug("Ejecutando consulta de tabla %s en SAP", self.TRANSACCION_TABLA)

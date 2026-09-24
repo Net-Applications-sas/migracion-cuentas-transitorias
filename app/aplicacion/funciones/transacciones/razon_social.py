@@ -17,10 +17,13 @@ class VKey(IntEnum):
     CERRAR = 15
 
 
-class SelectoresSap(StrEnum): ...
+class SelectoresSap(StrEnum):
+    # todo: definir los selectores de SAP necesarios para la transacción de Razón Social
+    ...
 
 
 class TransaccionRazonSocial(Transaccion):
+    # todo: implementar la transacción de Razón Social, similar a TransaccionNIT
     TRANSACCION_TABLA = ""
     COLUMNAS_INSUMO: list[str] = []
     COLUMNAS_SAP: dict[str, str] = {}
@@ -31,6 +34,7 @@ class TransaccionRazonSocial(Transaccion):
         self._utils_db = UtilidadesDB(self._config, parametros.db)
         self._id_ticket = parametros.id_ticket
         self._ruta_insumo = parametros.ruta_insumo
+        self._ruta_salida: Path = self.get_ruta_salida(self._config)
 
         # Validar previamente el archivo de salida
         if self._ruta_salida.exists():
@@ -51,20 +55,12 @@ class TransaccionRazonSocial(Transaccion):
         self._ejecutar_consulta()
         self._exportar_resultado()
 
-        normalizar_datatx(str(self._ruta_salida), list(self.COLUMNAS_SAP.keys()), self.COLUMNAS_SAP)
+        normalizar_datatx(
+            str(self.get_ruta_salida), list(self.COLUMNAS_SAP.keys()), self.COLUMNAS_SAP
+        )
 
-        logger.info("Transacción NIT finalizada | archivo=%s", self._ruta_salida)
+        logger.info("Transacción NIT finalizada | archivo=%s", self.get_ruta_salida)
         return self._ruta_salida
-
-    @override
-    def finalizar(self) -> None:
-        logger.info("Finalizando transacción Razón Social")
-        self._sap.simular_key(VKey.CERRAR)
-
-    @property
-    def _ruta_salida(self) -> Path:
-        ruta_temporal = Path(self._config.FOLDER_LOCAL) / Path(self._config.RUTA_TEMPORALES)
-        return ruta_temporal / f"{self._config.NOMBRE_TMP_TX}.csv"
 
     def _ejecutar_consulta(self) -> None:
         logger.debug("Ejecutando consulta de tabla %s en SAP", self.TRANSACCION_TABLA)
