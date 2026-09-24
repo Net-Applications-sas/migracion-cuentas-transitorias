@@ -10,9 +10,7 @@ from typing_extensions import override
 
 from app.aplicacion.funciones.depurar_reporte_transitoria import DepurarReporteTransitoria
 from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
-from app.aplicacion.funciones.transacciones.denominacion_compras import (
-    TransaccionDenominacionCompras,
-)
+from app.aplicacion.funciones.transacciones.logistico_compras import TransaccionLogisticoCompras
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.transaccion import ParametrosTransaccion
@@ -142,7 +140,8 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         trancacciones: list[Transaccion] = [
             # TransaccionNIT(parametros),
             # TransaccionRazonSocial(parametros),
-            TransaccionDenominacionCompras(parametros),
+            # TransaccionDenominacionCompras(parametros),
+            TransaccionLogisticoCompras(parametros)
         ]
 
         transacciones_gestionadas: list[str] = []
