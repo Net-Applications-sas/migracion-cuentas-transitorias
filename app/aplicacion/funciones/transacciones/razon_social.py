@@ -5,7 +5,6 @@ from pathlib import Path
 import pandas as pd
 from typing_extensions import override
 
-from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.transaccion import MesajesErrorSap, ParametrosTransaccion
 from app.dominio.puertos.interfaces.transaccion import Transaccion
 from app.libreria.excepciones import ErrorRpa
@@ -38,10 +37,7 @@ class TransaccionRazonSocial(Transaccion):
     def __init__(self, parametros: ParametrosTransaccion) -> None:
         self._sap = parametros.sap
         self._config = parametros.config
-        self._utils_db = UtilidadesDB(self._config, parametros.db)
-        self._id_ticket = parametros.id_ticket
         self._db = parametros.db
-        self._ruta_insumo = parametros.ruta_insumo
         self._ruta_salida: Path = self.get_ruta_salida(self._config)
 
         # Validar previamente el archivo de salida
@@ -51,15 +47,14 @@ class TransaccionRazonSocial(Transaccion):
 
     @override
     def ejecutar(self) -> Path:
-        logger.info("Iniciando transacción NIT | transacción=%s", self._config.TRANSACCION_SE)
-        logger.debug("Leyendo documentos de compra desde %s", self._ruta_insumo)
+        logger.info("Iniciando tx razon social | transacción=%s", self._config.TRANSACCION_SE)
 
         self._consultar_nit()
         self._ejecutar_consulta()
         self._exportar_resultado()
         normalizar_datatx(str(self._ruta_salida), list(self.COLUMNAS.keys()), self.COLUMNAS)
 
-        logger.info("Transacción NIT finalizada | archivo=%s", self.get_ruta_salida)
+        logger.info("Iniciando tx razon social | archivo=%s", self.get_ruta_salida)
         return self._ruta_salida
 
     def _consultar_nit(self) -> None:
