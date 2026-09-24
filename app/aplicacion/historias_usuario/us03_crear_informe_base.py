@@ -11,7 +11,6 @@ from typing_extensions import override
 from app.aplicacion.funciones.depurar_reporte_transitoria import DepurarReporteTransitoria
 from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
 from app.aplicacion.funciones.transacciones.nit import TransaccionNIT
-from app.aplicacion.funciones.transacciones.razon_social import TransaccionRazonSocial
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.transaccion import ParametrosTransaccion
@@ -110,8 +109,10 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             # (root.sap.conexion_salud, root.sap.contrasena_salud), # todo: implementar IHP
         ]
 
-        tabla = Path(self._config.NOMBRE_TMP_TX).stem
-        self._truncate_table(self._esquema, tabla)
+        # Truncate tables para evitar duplicidad de información en la base de datos
+        for transaccion in self._config.TRANSACCIONES_ACTIVAS:
+            logger.info("Truncando tabla %s.%s", self._esquema, transaccion)
+            self._truncate_table(self._esquema, transaccion)
 
         transacciones_gestionadas: list[str] = []
         for conexion, contrasena in conexiones:
@@ -138,11 +139,12 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         # Se listan todas las transacción que afectan a la vertical salud y corporativo
         trancacciones: list[Transaccion] = [
             TransaccionNIT(parametros),
-            TransaccionRazonSocial(parametros),
+            # TransaccionRazonSocial(parametros),
         ]
 
         transacciones_gestionadas: list[str] = []
         for transaccion in trancacciones:
+            # transaccion.sdfasdf nombre  # todo:
             archivo = transaccion.ejecutar()
             # Realizar bulk insert en la tabla destinada para almacenar la información descargada
             self._almacenar_informacion(archivo, archivo.stem)
