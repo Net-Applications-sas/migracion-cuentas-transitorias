@@ -10,7 +10,7 @@ from typing_extensions import override
 
 from app.aplicacion.funciones.depurar_reporte_transitoria import DepurarReporteTransitoria
 from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
-from app.aplicacion.funciones.transacciones.nit import TransaccionNIT
+from app.aplicacion.funciones.transacciones.razon_social import TransaccionRazonSocial
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.transaccion import ParametrosTransaccion
@@ -109,8 +109,10 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             # (root.sap.conexion_salud, root.sap.contrasena_salud), # todo: implementar IHP
         ]
 
-        tabla = Path(self._config.NOMBRE_ARCHIVO_SALIDA).stem
-        self._truncate_table(self._esquema, tabla)
+        # Truncate tables para evitar duplicidad de información en la base de datos
+        # for transaccion in self._config.TRANSACCIONES_ACTIVAS:
+        #     logger.info("Truncando tabla %s.%s", self._esquema, transaccion)
+        #     self._truncate_table(self._esquema, transaccion)
 
         transacciones_gestionadas: list[str] = []
         for conexion, contrasena in conexiones:
@@ -120,23 +122,38 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
         sub_contexto["transacciones_gestionadas"] = transacciones_gestionadas
 
+    def _ruta_insumo(self) -> Path:
+        respuesta = self._utilsdb.obtener_contexto_hu(cod_hu="HU03", id_ticket=self._id_ticket)
+        contexto = json.loads(respuesta or "{}")
+
+        if not contexto.get("depuracion") or not contexto["depuracion"].get("ruta"):
+            raise ErrorRpa("Contexto de HU03 no contiene la ruta del archivo de insumo")
+
+        return Path(contexto["depuracion"]["ruta"])
+
     def _ejecutar_transacciones(self, sap: SapInteraccionesPuerto) -> list[str]:
         # Implementar la lógica para ejecutar las transacciones en SAP usando el objeto `sap`
-        parametros = ParametrosTransaccion(sap, self._config, self._db, id_ticket=self._id_ticket)
-        trancacciones: list[Transaccion] = [TransaccionNIT(parametros)]
+        parametros = ParametrosTransaccion(
+            sap, self._config, self._db, self._id_ticket, self._ruta_insumo()
+        )
+        # Se listan todas las transacción que afectan a la vertical salud y corporativo
+        trancacciones: list[Transaccion] = [
+            # TransaccionNIT(parametros),
+            TransaccionRazonSocial(parametros),
+        ]
 
         transacciones_gestionadas: list[str] = []
         for transaccion in trancacciones:
             archivo = transaccion.ejecutar()
             # Realizar bulk insert en la tabla destinada para almacenar la información descargada
-            self._almacenar_informacion(archivo, archivo.stem)
-            transacciones_gestionadas.append(archivo.stem)
+            self._almacenar_informacion(archivo, transaccion.codigo_tx)
+            transacciones_gestionadas.append(transaccion.codigo_tx)
 
         return transacciones_gestionadas
 
     def _almacenar_informacion(self, archivo: Path, tabla: str) -> None:
         esquema = self._config.root.base_datos.esquema
-        df = pd.read_csv(archivo, dtype=str).where(pd.notnull, None)
+        df = pd.read_csv(archivo).where(pd.notnull, None)
 
         if df.empty:
             logger.warning("El archivo %s está vacío. Tabla %s", archivo, tabla)
@@ -194,9 +211,10 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
 
 if __name__ == "__main__":
+    # todo: eliminar al pasar a producción. Solo para pruebas locales
     from app.aplicacion.arranque import ArranqueBot
     from app.dominio.entidades.contexto import ContextoEjecucion
 
     contexto_app = ArranqueBot.arranque()
-    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=7)
+    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=9)
     GenerarInformeBaseUS03(contexto_app).ejecutar()

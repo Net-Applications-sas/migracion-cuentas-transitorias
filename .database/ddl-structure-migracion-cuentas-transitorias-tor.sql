@@ -88,13 +88,18 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.calendario_cierre (
     informe_extemporaneo NVARCHAR(10) NULL
 );
 
--- Tabla para almacenar la información de 
+-- Tabla para almacenar la información de los nit
 CREATE TABLE RPA_QA.CuentaTransitoriaMig.nit(
-	documento_compras VARCHAR(MAX), 
+	documento_compras VARCHAR(100) PRIMARY KEY, 
 	nit VARCHAR(300) NOT NULL,
-	organizacion_compras VARCHAR(300) NOT NULL,
+	organizacion_compras VARCHAR(300) NOT NULL
 );
 
+-- Tabla para almacenar la información de razón social
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.razon_social(
+	nit VARCHAR(300) PRIMARY KEY,
+	razon_social VARCHAR(MAX) NOT NULL, 
+);
 
 -- CREACIÓN DE PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
 CREATE TRIGGER trg_actualizar_ticket_insumo

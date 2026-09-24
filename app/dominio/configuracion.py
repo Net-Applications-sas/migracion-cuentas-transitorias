@@ -71,7 +71,8 @@ class ConfiguracionApp(BaseModel):
     NOMBRE_HOJA_CORREOS: str
     NOMBRE_TABLA_CORREOS: str
     TRANSACCION_SE: str
-    NOMBRE_ARCHIVO_SALIDA: str
+    NOMBRE_TMP_TX: str
+    TRANSACCIONES_ACTIVAS: list[str]
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
