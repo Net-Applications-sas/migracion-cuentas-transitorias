@@ -10,7 +10,7 @@ from typing_extensions import override
 
 from app.aplicacion.funciones.depurar_reporte_transitoria import DepurarReporteTransitoria
 from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
-from app.aplicacion.funciones.transacciones.nit import TransaccionNIT
+from app.aplicacion.funciones.transacciones.razon_social import TransaccionRazonSocial
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.transaccion import ParametrosTransaccion
@@ -110,9 +110,9 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         ]
 
         # Truncate tables para evitar duplicidad de información en la base de datos
-        for transaccion in self._config.TRANSACCIONES_ACTIVAS:
-            logger.info("Truncando tabla %s.%s", self._esquema, transaccion)
-            self._truncate_table(self._esquema, transaccion)
+        # for transaccion in self._config.TRANSACCIONES_ACTIVAS:
+        #     logger.info("Truncando tabla %s.%s", self._esquema, transaccion)
+        #     self._truncate_table(self._esquema, transaccion)
 
         transacciones_gestionadas: list[str] = []
         for conexion, contrasena in conexiones:
@@ -138,23 +138,22 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         )
         # Se listan todas las transacción que afectan a la vertical salud y corporativo
         trancacciones: list[Transaccion] = [
-            TransaccionNIT(parametros),
-            # TransaccionRazonSocial(parametros),
+            # TransaccionNIT(parametros),
+            TransaccionRazonSocial(parametros),
         ]
 
         transacciones_gestionadas: list[str] = []
         for transaccion in trancacciones:
-            # transaccion.sdfasdf nombre  # todo:
             archivo = transaccion.ejecutar()
             # Realizar bulk insert en la tabla destinada para almacenar la información descargada
-            self._almacenar_informacion(archivo, archivo.stem)
-            transacciones_gestionadas.append(archivo.stem)
+            self._almacenar_informacion(archivo, transaccion.codigo_tx)
+            transacciones_gestionadas.append(transaccion.codigo_tx)
 
         return transacciones_gestionadas
 
     def _almacenar_informacion(self, archivo: Path, tabla: str) -> None:
         esquema = self._config.root.base_datos.esquema
-        df = pd.read_csv(archivo, dtype=str).where(pd.notnull, None)
+        df = pd.read_csv(archivo).where(pd.notnull, None)
 
         if df.empty:
             logger.warning("El archivo %s está vacío. Tabla %s", archivo, tabla)
@@ -217,5 +216,5 @@ if __name__ == "__main__":
     from app.dominio.entidades.contexto import ContextoEjecucion
 
     contexto_app = ArranqueBot.arranque()
-    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=7)
+    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=9)
     GenerarInformeBaseUS03(contexto_app).ejecutar()
