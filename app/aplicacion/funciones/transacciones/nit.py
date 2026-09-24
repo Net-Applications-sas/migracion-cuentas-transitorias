@@ -4,7 +4,6 @@ from pathlib import Path
 
 from typing_extensions import override
 
-from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.transaccion import MesajesErrorSap, ParametrosTransaccion
 from app.dominio.puertos.interfaces.transaccion import Transaccion
 from app.libreria.excepciones import ErrorRpa
@@ -42,8 +41,6 @@ class TransaccionNIT(Transaccion):
     def __init__(self, parametros: ParametrosTransaccion) -> None:
         self._sap = parametros.sap
         self._config = parametros.config
-        self._utilsdb = UtilidadesDB(self._config, parametros.db)
-        self._id_ticket = parametros.id_ticket
         self._ruta_insumo = parametros.ruta_insumo
         self._ruta_salida = self.get_ruta_salida(self._config)
 
