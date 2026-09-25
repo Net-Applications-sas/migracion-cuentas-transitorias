@@ -11,28 +11,21 @@ from holidays_co import is_holiday_date
 logger = logging.getLogger(__name__)
 
 
-def normalizar_datatx(
-    ruta_archivo: str, cols: list[str], mapping: dict[str, str] | None = None
-) -> None:
-    """Normaliza la información del archivo descargado de SAP que viene en csv y lo deja listo
-    para realizar un bulkinsert."""
-    ruta = Path(ruta_archivo)
+def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None = None) -> None:
+    """Normaliza la información del archivo descargado de SAP que viene en csv para insertar."""
+    ruta = Path(archivo)
     logger.info("Normalizando archivo NIT | ruta=%s", ruta)
     df = pd.read_csv(
-        ruta,
-        skiprows=3,
-        sep="\t",
-        encoding="latin-1",
-        usecols=cols,
-        skipinitialspace=True,
-        dtype=str,
+        ruta, skiprows=3, sep="\t", encoding="latin-1", usecols=cols, skipinitialspace=True
     )
-    df = df.apply(lambda columna: columna.str.strip())
+    df = df.map(lambda columna: columna.strip() if isinstance(columna, str) else columna)
+    df = df.map(lambda x: str(int(x)) if isinstance(x, str) and x.isdigit() else x)
     df = df.dropna(how="all").drop_duplicates()
+
     if mapping:
         df = df.rename(columns=mapping)
 
-    df.to_csv(ruta_archivo, index=False)
+    df.to_csv(archivo, index=False)
     logger.info("Archivo NIT normalizado | filas=%d", len(df))
 
 
