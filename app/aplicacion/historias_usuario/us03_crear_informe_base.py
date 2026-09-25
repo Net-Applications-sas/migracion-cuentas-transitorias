@@ -10,12 +10,15 @@ from typing_extensions import override
 
 from app.aplicacion.funciones.depurar_reporte_transitoria import DepurarReporteTransitoria
 from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
-from app.aplicacion.funciones.transacciones.denominacion_compras import (
+from app.aplicacion.funciones.transacciones.tx01_nit import TransaccionNIT
+from app.aplicacion.funciones.transacciones.tx02_razon_social import TransaccionRazonSocial
+from app.aplicacion.funciones.transacciones.tx03_denominacion_compras import (
     TransaccionDenominacionCompras,
 )
-from app.aplicacion.funciones.transacciones.logistico_compras import TransaccionLogisticoCompras
-from app.aplicacion.funciones.transacciones.nit import TransaccionNIT
-from app.aplicacion.funciones.transacciones.razon_social import TransaccionRazonSocial
+from app.aplicacion.funciones.transacciones.tx04_logistico_compras import (
+    TransaccionLogisticoCompras,
+)
+from app.aplicacion.funciones.transacciones.tx05_punto_recibo import TransaccionPuntoRecibo
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.transaccion import ParametrosTransaccion
@@ -121,7 +124,6 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
         transacciones_gestionadas: list[str] = []
         for conexion, contrasena in conexiones:
-            # Iniciar sesión en SAP usando SAPGUIScripting y obtener el objeto COM con la sesión
             sap = obtener_sesion_sap(self._config, conexion, contrasena)
             transacciones_gestionadas.extend(self._ejecutar_transacciones(sap))
 
@@ -147,6 +149,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             TransaccionRazonSocial(parametros),
             TransaccionDenominacionCompras(parametros),
             TransaccionLogisticoCompras(parametros),
+            TransaccionPuntoRecibo(parametros),
         ]
 
         transacciones_gestionadas: list[str] = []
@@ -214,7 +217,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             raise ErrorRpa("El contexto de la HU02 no puede ser None durante ejecución de HU14")
 
         contexto_dict = json.loads(contexto)
-        return Path(contexto_dict["ruta"])
+        return Path(contexto_dict["descarga"]["ruta"])
 
 
 if __name__ == "__main__":
