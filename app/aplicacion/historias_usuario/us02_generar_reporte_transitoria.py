@@ -1,4 +1,5 @@
 import json
+from collections.abc import Callable
 from enum import IntEnum
 from logging import getLogger
 from pathlib import Path
@@ -16,13 +17,18 @@ from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
 from app.infraestructura.erp.sap_gui import SapInteraccionesAdaptador
-from app.libreria.excepciones import ErrorReporteTransitoriaCancelado, ErrorRpa
+from app.libreria.excepciones import ErrorRpa
 from app.libreria.reintentos import reintentar
 
 logger = getLogger(__name__)
 
 
 # Configuración de constantes
+class EstadoInterno(IntEnum):
+    PENDIENTE = 0
+    COMPLETADO = 1
+
+
 class SelectoresSap:
     CONFIRMAR_ELIMINACION = "wnd[1]/usr/btnSPOP-OPTION1"
 
@@ -52,20 +58,58 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
             raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
 
         self._id_ticket = self._contexto_app.ctx_ejecucion.id_ticket
-        sap_interaccion = obtener_sesion_sap(
+        self.sap_interaccion = obtener_sesion_sap(
             config=self._config,
             conexion=self._config.root.sap.conexion_corporativo,
             contrasena=self._config.root.sap.contrasena_corporativo,
-        )  # Retorna el objeto COM con la sesión
-        self._limpiar_historial_jobs(sap_interaccion)  # Limpia todo el historial antes programar
+        )
 
-        programador = ConfigProgramadorJob(self._config, self._id_ticket, self._db, sap_interaccion)
-        programador_reporte = ProgramadorJobSap(programador)
+        contexto = self._cargar_contexto()
+        sub_actividades: list[tuple[str, Callable[[dict], None]]] = [
+            ("programacion", self._programar_reporte),
+            ("descarga", self._descargar_reporte),
+        ]
 
-        descargar = ConfigDescargarReporte(self._config, self._id_ticket, self._db, sap_interaccion)
-        descargar_reporte = DescargarReporteTransitoria(descargar)
+        try:
+            for nombre, accion in sub_actividades:
+                self._ejecutar_sub_actividad(contexto, nombre, accion)
+        except Exception as exc:
+            msg = f"Error generando el reporte de la transitoria {str(exc)}"
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
 
-        self._programar_y_descargar_reporte(programador_reporte, descargar_reporte)
+    def _ejecutar_sub_actividad(
+        self, contexto: dict, nombre: str, accion: Callable[[dict], None]
+    ) -> None:
+        sub_contexto = contexto.setdefault(nombre, {"estado": EstadoInterno.PENDIENTE})
+        if sub_contexto["estado"] == EstadoInterno.COMPLETADO:
+            logger.info("Sub-actividad %s ya completada, se omite su ejecución", nombre)
+            return
+
+        reintentar(self._config.CANTIDAD_INTENTOS)(accion)(sub_contexto)
+        sub_contexto["estado"] = EstadoInterno.COMPLETADO
+        self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto)
+
+    def _cargar_contexto(self) -> dict:
+        contexto = self._utilsdb.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
+        return json.loads(contexto or "{}")
+
+    def _programar_reporte(self, _: dict) -> None:
+        config = ConfigProgramadorJob(self._config, self._id_ticket, self._db, self.sap_interaccion)
+        programador = ProgramadorJobSap(config)
+
+        self._limpiar_historial_jobs(self.sap_interaccion)
+        programador.programar_job_sap()
+
+    def _descargar_reporte(self, sub_contexto: dict) -> None:
+        conf = ConfigDescargarReporte(self._config, self._id_ticket, self._db, self.sap_interaccion)
+        descargar = DescargarReporteTransitoria(conf)
+        ruta = descargar.descargar_reporte()
+
+        if not Path(ruta).exists():
+            raise ErrorRpa(f"El reporte transitoria {ruta} no encontrado localmente")
+
+        sub_contexto["ruta"] = ruta
 
     # Sub-funciones para programar y descargar reporte de transitoria en Sap
     def _limpiar_historial_jobs(self, sap: SapInteraccionesAdaptador) -> None:
@@ -87,44 +131,3 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
             logger.warning("Error limpiando el historial de jobs en sap %s", exc)
         finally:  # Termina la transacción independiente del resultado
             sap.simular_key(vkey=VKeys.TERMINAR_TRANSACCION)
-
-    def _programar_y_descargar_reporte(
-        self, programador: ProgramadorJobSap, descargar: DescargarReporteTransitoria
-    ) -> None:
-        # Obtener el contexto de la histora de usuario
-        resultado = self._utilsdb.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
-        contexto = resultado if resultado else '{"programacion": 0, "descarga": 0, "ruta":""}'
-        contexto_dict: dict = json.loads(contexto)
-
-        @reintentar(veces=self._config.CANTIDAD_INTENTOS, segundos_espera=self._config.DELAY_ALTO)
-        def _intento() -> None:
-            # 1. Programar Job en Sap usando la transacción asignada en la configuración
-            # 2. Esperar a que termine el Job en Sap
-            # 3. Descargar el reporte generado en Sap
-            if contexto_dict["programacion"] == 0:
-                programador.programar_job_sap()
-                contexto_dict["programacion"] = 1
-                self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto_dict)
-
-            if contexto_dict["descarga"] == 0:
-                try:
-                    ruta = descargar.descargar_reporte()
-                except ErrorReporteTransitoriaCancelado:
-                    # El job fue cancelado en sap, se necesita iniciar una nueva descarga
-                    contexto_dict["programacion"] = 0
-                    self._utilsdb.actualizar_contexto_hu(
-                        self.codigo_hu, self._id_ticket, contexto_dict
-                    )
-                    raise  # El decorador intenta nuevamente un ciclo completo
-
-                if not Path(ruta).exists():
-                    raise ErrorRpa(f"El reporte transitoria {ruta} no encontrado localmente")
-                contexto_dict["descarga"], contexto_dict["ruta"] = 1, ruta
-                self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto_dict)
-
-        try:
-            _intento()
-        except Exception as exc:
-            msg = f"Error generando el reporte de la transitoria {str(exc)}"
-            logger.exception(msg)
-            raise ErrorRpa(msg) from exc
