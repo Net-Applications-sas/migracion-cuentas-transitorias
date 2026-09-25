@@ -1,0 +1,92 @@
+import logging
+from enum import IntEnum, StrEnum
+from pathlib import Path
+
+from typing_extensions import override
+
+from app.dominio.entidades.transaccion import MesajesErrorSap, ParametrosTransaccion
+from app.dominio.puertos.interfaces.transaccion import Transaccion
+from app.libreria.excepciones import ErrorRpa
+from app.libreria.utils import leer_archivo_excel, normalizacion
+
+logger = logging.getLogger(__name__)
+
+
+# Configuración de constantes y variables locales
+class VKey(IntEnum):
+    ENTER = 0
+    CERRAR = 15
+    GUARDAR_COMO = 20
+    PEGAR_CLIPBOARD = 24
+
+
+class SelectoresSap(StrEnum):
+    CAMPO_TABLA = "wnd[0]/usr/ctxtDATABROWSE-TABLENAME"
+    BOTON_SELECCION_MULTIPLE = "wnd[0]/usr/btn%_I1_%_APP_%-VALU_PUSH"
+    BOTON_CONFIRMAR = "wnd[1]/tbar[0]/btn[0]"
+    BOTON_EJECUTAR_SELECCION = "wnd[1]/tbar[0]/btn[8]"
+    CAMPO_MAX_SELECCION = "wnd[0]/usr/txtMAX_SEL"
+    BOTON_EJECUTAR = "wnd[0]/tbar[1]/btn[8]"
+    RDIO = "wnd[1]/usr/subSUBSCREEN_STEPLOOP:SAPLSPO5:0150/sub:SAPLSPO5:0150/radSPOPLI-SELFLAG[1,0]"
+    CAMPO_RUTA_EXPORTACION = "wnd[1]/usr/ctxtDY_PATH"
+    CAMPO_NOMBRE_EXPORTACION = "wnd[1]/usr/ctxtDY_FILENAME"
+
+
+class TransaccionNIT(Transaccion):
+    TRANSACCION_TABLA = "EKKO"
+    COLUMNAS_DOCUMENTO = ["Doc.compr."]
+    COLUMNAS = {"EBELN": "documento_compras", "LIFNR": "nit", "EKORG": "organizacion_compras"}
+    codigo_tx = "nit"
+
+    def __init__(self, parametros: ParametrosTransaccion) -> None:
+        self._sap = parametros.sap
+        self._config = parametros.config
+        self._ruta_insumo = parametros.ruta_insumo
+        self._ruta_salida = self.get_ruta_salida(self._config)
+
+    @override
+    def ejecutar(self) -> Path:
+        logger.info("Iniciando transacción NIT | transacción=%s", self._config.TRANSACCION_SE)
+        logger.debug("Leyendo documentos de compra desde %s", self._ruta_insumo)
+
+        data = leer_archivo_excel(
+            ruta=str(self._ruta_insumo),
+            hoja=self._config.NOMBRE_HOJA_REPORTE_LIMPIO,
+            columnas=self.COLUMNAS_DOCUMENTO,
+        )
+        data.to_clipboard(index=False, header=False)
+        self._ejecutar_consulta()
+        self._exportar_resultado()
+        normalizacion(str(self._ruta_salida), list(self.COLUMNAS.keys()), self.COLUMNAS)
+
+        logger.info("Transacción NIT finalizada | archivo=%s", self._ruta_salida)
+        return self._ruta_salida
+
+    def _ejecutar_consulta(self) -> None:
+        logger.debug("Ejecutando consulta de tabla %s en SAP", self.TRANSACCION_TABLA)
+        self._sap.iniciar_transaccion(self._config.TRANSACCION_SE)
+
+        if MesajesErrorSap.FALTA_AUTORIZACION in self._sap.obtener_texto_barra_estado().lower():
+            logger.error("Falta autorización para ejecutar la transacción SE16N")
+            raise ErrorRpa("Usuario no tiene autorización para ejecutar la transacción SE16N")
+
+        self._sap.llenar_campo(SelectoresSap.CAMPO_TABLA, self.TRANSACCION_TABLA)
+        self._sap.simular_key(VKey.ENTER)
+        self._sap.clic(SelectoresSap.BOTON_SELECCION_MULTIPLE)
+        self._sap.simular_key(VKey.PEGAR_CLIPBOARD)
+        self._sap.clic(SelectoresSap.BOTON_EJECUTAR_SELECCION)
+        self._sap.llenar_campo(SelectoresSap.CAMPO_MAX_SELECCION, "")
+        self._sap.clic(SelectoresSap.BOTON_EJECUTAR)
+        self._sap.simular_key(VKey.GUARDAR_COMO)
+
+    def _exportar_resultado(self) -> None:
+        logger.debug("Exportando resultado de SAP | ruta=%s", self._ruta_salida)
+        if self._ruta_salida.exists():
+            logger.info("Archivo salida existe, será sobrescrito | archivo=%s", self._ruta_salida)
+            self._ruta_salida.unlink()
+
+        self._sap.seleccionar_radio(SelectoresSap.RDIO)
+        self._sap.clic(SelectoresSap.BOTON_CONFIRMAR)
+        self._sap.llenar_campo(SelectoresSap.CAMPO_RUTA_EXPORTACION, str(self._ruta_salida.parent))
+        self._sap.llenar_campo(SelectoresSap.CAMPO_NOMBRE_EXPORTACION, self._ruta_salida.name)
+        self._sap.clic(SelectoresSap.BOTON_CONFIRMAR)
