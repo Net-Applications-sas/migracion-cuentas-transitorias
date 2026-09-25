@@ -113,6 +113,12 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.logistico_compras(
 	logistico_compras VARCHAR(MAX) NOT NULL, 
 );
 
+-- Tabla para almacenar información del punto de recibido
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.punto_recibo(
+	logistico_compras VARCHAR(300) PRIMARY KEY,
+	punto_recibo VARCHAR(MAX) NOT NULL, 
+);
+
 -- CREACIÓN DE PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
 CREATE TRIGGER trg_actualizar_ticket_insumo
 ON RPA_QA.CuentaTransitoriaMig.ticket_insumo
