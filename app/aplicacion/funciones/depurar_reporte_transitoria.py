@@ -45,6 +45,7 @@ class DepurarReporteTransitoria:
 
         # Corregir espacios internos en columna importe en ML
         df["Importe en ML"] = df["Importe en ML"].astype(str).str.replace(r"\s", "", regex=True)
+        df["Importe en ML"] = pd.to_numeric(df["Importe en ML"], errors="coerce")
         return df
 
     @staticmethod
