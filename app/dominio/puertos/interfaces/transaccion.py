@@ -11,8 +11,8 @@ logger = getLogger(__name__)
 class Transaccion(ABC):
     """Contrato que debe cumplir toda transacción para poder ser ejecutada por la Tuberia ."""
 
-    codigo_tx: str
-    codigo_cerrar_tx: int = 15
+    CODIGO_TX: str
+    CODIGO_CERRAR_TX: int = 15
 
     # Nombre usado en los logs y las notificaciones de error
     @property
@@ -25,8 +25,8 @@ class Transaccion(ABC):
         raise NotImplementedError
 
     def finalizar(self, sap: SapInteraccionesPuerto) -> None:
-        logger.info("Finalizando transacción Razón Social")
-        sap.simular_key(self.codigo_cerrar_tx)
+        logger.info(f"Finalizando transacción {self.nombre}")
+        sap.simular_key(self.CODIGO_CERRAR_TX)
 
     def get_ruta_salida(self, config: ConfiguracionApp) -> Path:
         ruta_temporal = Path(config.FOLDER_LOCAL) / Path(config.RUTA_TEMPORALES)
