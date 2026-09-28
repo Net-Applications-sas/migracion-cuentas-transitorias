@@ -14,6 +14,7 @@ logger = logging.getLogger(__name__)
 def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None = None) -> None:
     """Normaliza la información del archivo descargado de SAP que viene en csv para insertar."""
     ruta = Path(archivo)
+    eliminar_caracteres_especiales_csv(archivo)
     logger.info("Normalizando archivo NIT | ruta=%s", ruta)
     df = pd.read_csv(
         ruta, skiprows=3, sep="\t", encoding="latin-1", usecols=cols, skipinitialspace=True
@@ -26,7 +27,19 @@ def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None 
         df = df.rename(columns=mapping)
 
     df.to_csv(archivo, index=False)
-    logger.info("Archivo NIT normalizado | filas=%d", len(df))
+    logger.info("Archivo CSV normalizado | filas=%d", len(df))
+
+
+def eliminar_caracteres_especiales_csv(file: str) -> None:
+    logger.info("Eliminando caracteres especiales del archivo CSV | archivo=%s", file)
+    with open(file, encoding="latin-1") as f:
+        contenido = f.read()
+
+    contenido = contenido.replace('"', "")
+
+    logger.info("Caracteres especiales eliminados del archivo CSV | archivo=%s", file)
+    with open(file, "w", encoding="latin-1") as f:
+        f.write(contenido)
 
 
 def leer_archivo_excel(
