@@ -109,8 +109,10 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.denominacion_compras(
 
 -- Tabla para almacenar la denomicación de compras
 CREATE TABLE RPA_QA.CuentaTransitoriaMig.logistico_compras(
-	documento_compras VARCHAR(300) PRIMARY KEY,
-	logistico_compras VARCHAR(MAX) NOT NULL, 
+	documento_compras VARCHAR(300) NOT NULL,
+	logistico_compras VARCHAR(300) NOT NULL,
+	-- Agregar constraints
+	CONSTRAINT pk_doc_compras_log_compras PRIMARY KEY (documento_compras, logistico_compras)
 );
 
 -- Tabla para almacenar información del punto de recibido
