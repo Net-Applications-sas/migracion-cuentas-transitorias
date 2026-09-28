@@ -1,8 +1,8 @@
 import logging
-from abc import abstractmethod
 from enum import IntEnum, StrEnum
 from pathlib import Path
 
+import pandas as pd
 from typing_extensions import override
 
 from app.dominio.entidades.transaccion import MesajesErrorSap, ParametrosTransaccion
@@ -31,16 +31,17 @@ class SelectoresSap(StrEnum):
     CAMPO_MAX_SELECCION = "wnd[0]/usr/txtMAX_SEL"
 
 
-class TranaccionSE16(Transaccion):
+class TransaccionSE16(Transaccion):
     COLUMNAS: dict[str, str]
     TRANSACCION_TABLA: str
+    CODIGO_TX: str
 
-    def __init__(self, parametros: ParametrosTransaccion, query: str) -> None:
+    def __init__(self, parametros: ParametrosTransaccion, query: str | None = None) -> None:
         self._sap = parametros.sap
         self._config = parametros.config
         self._db = parametros.db
         self._ruta_salida: Path = self.get_ruta_salida(self._config)
-        self._query = query
+        self._consulta = query
 
     @override
     def ejecutar(self) -> Path:
@@ -51,9 +52,22 @@ class TranaccionSE16(Transaccion):
 
         return self._ruta_salida
 
-    @abstractmethod
     def _preparar_consulta(self) -> None:
-        raise NotImplementedError("El método %s debe ser implementado", self.__class__.__name__)
+        if self._consulta is None:
+            return
+
+        try:
+            resultado = self._db.seleccionar(self._consulta)
+            if not resultado:
+                logger.warning("No se encontraron resultados para la consulta")
+                raise ErrorRpa("No se encontraron resultados para la consulta")
+
+            columna = pd.Series([row[0] for row in resultado]).drop_duplicates()
+            columna.to_clipboard(index=False, header=False)
+        except Exception as exc:
+            msg = "Error realizando la consulta en la base de datos"
+            logger.error(msg)
+            raise ErrorRpa(msg) from exc
 
     def _validar_autorizacion(self) -> None:
         if MesajesErrorSap.FALTA_AUTORIZACION in self._sap.obtener_texto_barra_estado().lower():
@@ -63,6 +77,7 @@ class TranaccionSE16(Transaccion):
     def _ejecutar_consulta(self) -> None:
         self._sap.iniciar_transaccion(self._config.TRANSACCION_SE)
         self._validar_autorizacion()
+
         self._sap.llenar_campo(SelectoresSap.CAMPO_TABLA, self.TRANSACCION_TABLA)
         self._sap.simular_key(VKey.ENTER)
         self._sap.clic(SelectoresSap.SELECCION_MULTIPLE)
