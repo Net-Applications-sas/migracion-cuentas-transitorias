@@ -10,6 +10,7 @@ from typing_extensions import override
 
 from app.aplicacion.funciones.depurar_reporte_transitoria import DepurarReporteTransitoria
 from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
+from app.aplicacion.funciones.transacciones.tx00_general_se16 import TransaccionSE16
 from app.aplicacion.funciones.transacciones.tx01_nit import TransaccionNIT
 from app.aplicacion.funciones.transacciones.tx02_razon_social import TransaccionRazonSocial
 from app.aplicacion.funciones.transacciones.tx03_denominacion_compras import (
@@ -22,7 +23,6 @@ from app.aplicacion.funciones.transacciones.tx05_punto_recibo import Transaccion
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.transaccion import ParametrosTransaccion
-from app.dominio.puertos.interfaces.transaccion import Transaccion
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
 from app.dominio.puertos.sap import SapInteraccionesPuerto
 from app.libreria.excepciones import ErrorRpa
@@ -144,7 +144,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             sap, self._config, self._db, self._id_ticket, self._ruta_insumo()
         )
         # Se listan todas las transacción que afectan a la vertical salud y corporativo
-        trancacciones: list[Transaccion] = [
+        transacciones: list[TransaccionSE16] = [
             TransaccionNIT(parametros),
             TransaccionRazonSocial(parametros),
             TransaccionDenominacionCompras(parametros),
@@ -153,24 +153,27 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         ]
 
         transacciones_gestionadas: list[str] = []
-        for transaccion in trancacciones:
+        for transaccion in transacciones:
             archivo = transaccion.ejecutar()
             # Realizar bulk insert en la tabla destinada para almacenar la información descargada
-            self._almacenar_informacion(archivo, transaccion.codigo_tx)
-            transacciones_gestionadas.append(transaccion.codigo_tx)
+            self._almacenar_informacion(archivo, transaccion.CODIGO_TX)
+            transacciones_gestionadas.append(transaccion.CODIGO_TX)
 
         return transacciones_gestionadas
 
     def _almacenar_informacion(self, archivo: Path, tabla: str) -> None:
         esquema = self._config.root.base_datos.esquema
-        df = pd.read_csv(archivo).where(pd.notnull, None)
+        df = pd.read_csv(archivo)
 
         if df.empty:
             logger.warning("El archivo %s está vacío. Tabla %s", archivo, tabla)
             return
 
+        df = df.astype(object).where(pd.notna(df), "VALOR NO ENCONTRADO")
+
         columnas = list(df.columns)
-        filas = [tuple(fila) for fila in df.itertuples(index=False, name=None)]
+        filas = list(df.itertuples(index=False, name=None))
+
         query = self._generar_query(esquema, columnas, tabla)
         cursor = self._db.conectar()
 
@@ -181,7 +184,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         except Exception as exc:
             cursor.revertir()
             logger.exception("Error realizando bulk insert en %s. Error=[%s]", tabla, str(exc))
-            raise exc
+            raise
         finally:
             cursor.cerrar()
 
@@ -226,5 +229,5 @@ if __name__ == "__main__":
     from app.dominio.entidades.contexto import ContextoEjecucion
 
     contexto_app = ArranqueBot.arranque()
-    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=9)
+    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=11)
     GenerarInformeBaseUS03(contexto_app).ejecutar()
