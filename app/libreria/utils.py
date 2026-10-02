@@ -19,7 +19,13 @@ def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None 
         ruta, skiprows=3, sep="\t", encoding="utf-8", usecols=cols, skipinitialspace=True
     )
     df = df.map(lambda columna: columna.strip() if isinstance(columna, str) else columna)
-    df = df.map(lambda x: str(int(x)) if isinstance(x, str) and x.isdigit() else x)
+    df = df.map(
+        lambda x: (
+            str(int(x))
+            if isinstance(x, str) and x.isdigit() or isinstance(x, float) and x.is_integer()
+            else x
+        )
+    )
     df = df.dropna(how="all").drop_duplicates()
 
     if mapping:
@@ -31,7 +37,7 @@ def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None 
 
 def normalizar_archivo_csv(file: str) -> Path:
     logger.info("Eliminando caracteres especiales del archivo CSV | archivo=%s", file)
-    encodings: list[str] = ["utf-8", "utf-16-le"]
+    encodings: list[str] = ["utf-8", "utf-16-le", "latin-1"]
     contenido: str | None = None
 
     for enconding in encodings:
