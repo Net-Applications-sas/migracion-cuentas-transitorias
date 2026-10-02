@@ -124,6 +124,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
         transacciones_gestionadas: list[str] = []
         for conexion, contrasena in conexiones:
+            logger.info("Gestionando transacciones para la sesión SAP para conexión: %s", conexion)
             sap = obtener_sesion_sap(self._config, conexion, contrasena)
             transacciones_gestionadas.extend(self._ejecutar_transacciones(sap))
 
@@ -163,7 +164,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
     def _almacenar_informacion(self, archivo: Path, tabla: str) -> None:
         esquema = self._config.root.base_datos.esquema
-        df = pd.read_csv(archivo)
+        df = pd.read_csv(archivo, dtype=str)
 
         if df.empty:
             logger.warning("El archivo %s está vacío. Tabla %s", archivo, tabla)
@@ -221,3 +222,13 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
         contexto_dict = json.loads(contexto)
         return Path(contexto_dict["descarga"]["ruta"])
+
+
+if __name__ == "__main__":
+    # todo: eliminar al pasar a producción. Solo para pruebas locales
+    from app.aplicacion.arranque import ArranqueBot
+    from app.dominio.entidades.contexto import ContextoEjecucion
+
+    contexto_app = ArranqueBot.arranque()
+    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=15)
+    GenerarInformeBaseUS03(contexto_app).ejecutar()
