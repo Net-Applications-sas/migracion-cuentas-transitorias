@@ -1,4 +1,5 @@
 import json
+import re
 from collections.abc import Callable
 from enum import StrEnum
 from logging import getLogger
@@ -7,6 +8,7 @@ from pathlib import Path
 import pandas as pd
 from typing_extensions import override
 
+from app.aplicacion.funciones.insertar_columnas import ColumnasInforme, InsertarColumnas
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
@@ -16,13 +18,9 @@ from app.libreria.utils import leer_archivo_excel
 logger = getLogger(__name__)
 
 
-class ColumnasInforme(StrEnum):
-    DOC_COMPRAS = "Doc.compr."
-    NIT = "nit"
-    RAZON_SOCIAL = "razon_social"
-    DENOMINACION_COMPRAS = "denominacion_compras"
-    LOGISTICO_COMPRAS = "logistico_compras"
-    PUNTO_RECIBO = "punto_recibo"
+class ColFechas(StrEnum):
+    FECHA_CONTABILIDAD = "Fe.contab."
+    FECHA_VALOR = "Fecha valor"
 
 
 class ConsolidarReporteBase(HistoriaUsuario):
@@ -47,23 +45,35 @@ class ConsolidarReporteBase(HistoriaUsuario):
 
         df = leer_archivo_excel(str(self.ruta_reporte), self._config.NOMBRE_HOJA_REPORTE_LIMPIO)
         assert isinstance(df, pd.DataFrame)  # Asegurarse que el df es tipo DataFrame
-        txs = set(self._contexto_previo["descarga_informacion"]["transacciones_gestionadas"])
+        txs = list(
+            dict.fromkeys(
+                self._contexto_previo["descarga_informacion"]["transacciones_gestionadas"]
+            )
+        )
 
         df = self._insertar_columnas_adicionales(df, txs)
+        insertar_columnas = InsertarColumnas(self._db, self._esquema)
 
         transacciones: dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {
-            ColumnasInforme.NIT: self._insertar_nit,
-            # "razon_social": self._insertar_razon_social,
-            # "denominacion_compras": self._insertar_denominacion_compras,
-            # "logistico_compas": self._insertar_logistico_compas,
-            # "punto_recibo": self._insertar_punto_recibo,
+            ColumnasInforme.NIT: insertar_columnas.insertar_nit,
+            ColumnasInforme.RAZON_SOCIAL: insertar_columnas.insertar_razon_social,
+            # ColumnasInforme.DENOMINACION_COMPRAS: self._insertar_denominacion_compras,
+            ColumnasInforme.LOG_COMPRAS: insertar_columnas.insertar_logistico_compas,
+            # ColumnasInforme.PUNTO_RECIBO: self._insertar_punto_recibo,
         }
 
         for transaccion in txs:
             logger.info("Insertando información TX: %s", transaccion)
             df = transacciones.get(transaccion, lambda x: x)(df)
 
-        df.to_excel("test.xlsx", index=False)
+        for columna in ColFechas:
+            if columna not in df.columns:
+                logger.warning("La columna %s no existe en el DataFrame", columna)
+                raise ErrorRpa(f"La columna {columna} no existe en el DataFrame")
+
+            df = self._desglozar_columnas(df, columna)
+
+        # df.to_excel("test.xlsx", index=False)
 
     @property
     def ruta_reporte(self) -> Path:
@@ -72,31 +82,6 @@ class ConsolidarReporteBase(HistoriaUsuario):
         return Path(reporte)
 
     # Metodos privados para construcción del informe base
-    def _insertar_nit(self, df: pd.DataFrame) -> pd.DataFrame:
-        documentos = df[ColumnasInforme.DOC_COMPRAS].dropna().unique().astype(str).tolist()
-        documentos = ",".join(f"'{doc}'" for doc in documentos)
-
-        query = f"""SELECT documento_compras, nit, organizacion_compras 
-        FROM {self._esquema}.nit 
-        WHERE documento_compras IN ({documentos})"""
-
-        resultado = self._db.seleccionar(consulta=query)
-        lookup = {fila[0]: fila[1] for fila in resultado or []}
-        df[ColumnasInforme.NIT] = df[ColumnasInforme.DOC_COMPRAS].astype(str).map(lookup)
-        return df
-
-    def _insertar_razon_social(self, df: pd.DataFrame) -> pd.DataFrame:
-        return df
-
-    def _insertar_denominacion_compras(self, df: pd.DataFrame) -> pd.DataFrame:
-        return df
-
-    def _insertar_logistico_compas(self, df: pd.DataFrame) -> pd.DataFrame:
-        return df
-
-    def _insertar_punto_recibo(self, df: pd.DataFrame) -> pd.DataFrame:
-        return df
-
     def _obtener_id_ticket(self) -> int:
         ctx_ejecucion = self._contexto_app.ctx_ejecucion
         if ctx_ejecucion is None:
@@ -109,7 +94,7 @@ class ConsolidarReporteBase(HistoriaUsuario):
         return json.loads(contexto or "{}")
 
     def _insertar_columnas_adicionales(
-        self, df: pd.DataFrame, transacciones: set, valores: list | None = None
+        self, df: pd.DataFrame, transacciones: list, valores: list | None = None
     ) -> pd.DataFrame:
         if not transacciones:
             logger.warning("No se encontraron transacciones gestionadas en el contexto previo")
@@ -119,6 +104,19 @@ class ConsolidarReporteBase(HistoriaUsuario):
             if columna["nombre"] in df.columns and columna["nombre"] not in transacciones:
                 continue
             df.insert(columna["indice"], columna["nombre"], valores)
+
+        return df.copy()
+
+    def _desglozar_columnas(self, df: pd.DataFrame, columna: str) -> pd.DataFrame:
+        mapper = {1: "DIA", 2: "MES", 3: "AÑO"}
+        nombre = re.sub("[^a-zA-Z0-9]", "", columna)  # Elimina caracteres especiales
+        df_desglosado = df[columna].str.split(".", expand=True)
+        df_desglosado.columns = [f"{nombre}_{mapper[i + 1]}" for i in range(df_desglosado.shape[1])]
+        posicion = df.columns.get_loc(columna)
+        posicion = posicion + 1 if isinstance(posicion, int) else -1
+
+        for nombre_columna in reversed(df_desglosado.columns):
+            df.insert(posicion, nombre_columna, df_desglosado[nombre_columna])
 
         return df.copy()
 
