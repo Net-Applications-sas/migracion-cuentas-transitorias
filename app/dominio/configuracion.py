@@ -73,6 +73,7 @@ class ConfiguracionApp(BaseModel):
     TRANSACCION_SE: str
     NOMBRE_TMP_TX: str
     TRANSACCIONES_ACTIVAS: str
+    COLUMNAS_ADICIONALES_REPORTE: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
