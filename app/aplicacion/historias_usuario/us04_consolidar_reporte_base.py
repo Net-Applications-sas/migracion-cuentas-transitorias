@@ -24,7 +24,6 @@ class ColFechas(StrEnum):
 
 
 class ConsolidarReporteBase(HistoriaUsuario):
-    HU_PREVIA = "HU03"
     codigo_hu = "HU04"
 
     def __init__(self, contexto_app: ContextoApp) -> None:
@@ -38,33 +37,30 @@ class ConsolidarReporteBase(HistoriaUsuario):
     def ejecutar(self) -> None:
         self._id_ticket = self._obtener_id_ticket()
         self._contexto_previo = self._obtener_contexto_previo()
-        self._transacciones_activas = json.loads(self._config.TRANSACCIONES_ACTIVAS)
         if not self._contexto_previo:
             logger.warning("No se encontró contexto previo para la HU03")
             raise ErrorRpa("No se encontro contexto previo para la HU03")
 
         df = leer_archivo_excel(str(self.ruta_reporte), self._config.NOMBRE_HOJA_REPORTE_LIMPIO)
         assert isinstance(df, pd.DataFrame)  # Asegurarse que el df es tipo DataFrame
-        txs = list(
-            dict.fromkeys(
-                self._contexto_previo["descarga_informacion"]["transacciones_gestionadas"]
-            )
-        )
+        transacciones_activas: list[dict] = json.loads(self._config.TRANSACCIONES_ACTIVAS)
+        columnas_adicionales: list[dict] = json.loads(self._config.COLUMNAS_ADICIONALES_REPORTE)
+        columnas = [*transacciones_activas, *columnas_adicionales]
 
-        df = self._insertar_columnas_adicionales(df, txs)
+        df = self._insertar_columnas_adicionales(df, columnas)
         insertar_columnas = InsertarColumnas(self._db, self._esquema)
 
-        transacciones: dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {
+        metodos_insertart: dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {
             ColumnasInforme.NIT: insertar_columnas.insertar_nit,
             ColumnasInforme.RAZON_SOCIAL: insertar_columnas.insertar_razon_social,
-            # ColumnasInforme.DENOMINACION_COMPRAS: self._insertar_denominacion_compras,
+            ColumnasInforme.DENOMINACION_COMPRAS: insertar_columnas.insertar_denominacion_compras,
             ColumnasInforme.LOG_COMPRAS: insertar_columnas.insertar_logistico_compas,
-            # ColumnasInforme.PUNTO_RECIBO: self._insertar_punto_recibo,
+            ColumnasInforme.PUNTO_RECIBO: insertar_columnas.insertar_punto_recibo,
         }
 
-        for transaccion in txs:
+        for transaccion in [x["nombre"] for x in sorted(columnas, key=lambda x: x["indice"])]:
             logger.info("Insertando información TX: %s", transaccion)
-            df = transacciones.get(transaccion, lambda x: x)(df)
+            df = metodos_insertart.get(transaccion, lambda x: x)(df)
 
         for columna in ColFechas:
             if columna not in df.columns:
@@ -90,20 +86,23 @@ class ConsolidarReporteBase(HistoriaUsuario):
         return ctx_ejecucion.id_ticket
 
     def _obtener_contexto_previo(self) -> dict:
-        contexto: str | None = self._utilsdb.obtener_contexto_hu(self.HU_PREVIA, self._id_ticket)
+        contexto: str | None = self._utilsdb.obtener_contexto_hu("HU03", self._id_ticket)
         return json.loads(contexto or "{}")
 
     def _insertar_columnas_adicionales(
-        self, df: pd.DataFrame, transacciones: list, valores: list | None = None
+        self, df: pd.DataFrame, transacciones: list[dict], valores: list | None = None
     ) -> pd.DataFrame:
         if not transacciones:
             logger.warning("No se encontraron transacciones gestionadas en el contexto previo")
             raise ErrorRpa("No se encontraron transacciones gestionadas en el contexto previo")
 
-        for columna in self._transacciones_activas:
-            if columna["nombre"] in df.columns and columna["nombre"] not in transacciones:
+        for columna in sorted(transacciones, key=lambda x: x["indice"], reverse=True):
+            nombre, indice = columna["nombre"], columna["indice"]
+            if nombre in df.columns:
+                logger.info("La columna %s ya existe en el DF, se omite su inserción", nombre)
                 continue
-            df.insert(columna["indice"], columna["nombre"], valores)
+            df.insert(indice, nombre, valores)
+            logger.info("Columna %s insertada en la posición %d", nombre, indice)
 
         return df.copy()
 
