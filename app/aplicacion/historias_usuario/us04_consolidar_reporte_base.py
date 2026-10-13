@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 from typing_extensions import override
 
-from app.aplicacion.funciones.insertar_columnas import ColumnasInforme, InsertarColumnas
+from app.aplicacion.funciones.insertar_informacion import ColumnasInforme, InsertarDatosEnColumnas
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
@@ -48,14 +48,19 @@ class ConsolidarReporteBase(HistoriaUsuario):
         columnas = [*transacciones_activas, *columnas_adicionales]
 
         df = self._insertar_columnas_adicionales(df, columnas)
-        insertar_columnas = InsertarColumnas(self._db, self._esquema)
+        insertar_info = InsertarDatosEnColumnas(self._db, self._esquema)
 
         metodos_insertart: dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {
-            ColumnasInforme.NIT: insertar_columnas.insertar_nit,
-            ColumnasInforme.RAZON_SOCIAL: insertar_columnas.insertar_razon_social,
-            ColumnasInforme.DENOMINACION_COMPRAS: insertar_columnas.insertar_denominacion_compras,
-            ColumnasInforme.LOG_COMPRAS: insertar_columnas.insertar_logistico_compas,
-            ColumnasInforme.PUNTO_RECIBO: insertar_columnas.insertar_punto_recibo,
+            ColumnasInforme.NIT: insertar_info.insertar_nit,
+            ColumnasInforme.RAZON_SOCIAL: insertar_info.insertar_razon_social,
+            ColumnasInforme.ORGANIZACION_COMPRAS: insertar_info.insertar_organizacion_compras,
+            ColumnasInforme.DENOMINACION_COMPRAS: insertar_info.insertar_denominacion_compras,
+            ColumnasInforme.LOG_COMPRAS: insertar_info.insertar_logistico_compas,
+            ColumnasInforme.PUNTO_RECIBO: insertar_info.insertar_punto_recibo,
+            ColumnasInforme.PROPIAS_TRANSVERSALES: insertar_info.insertar_propmulti,
+            ColumnasInforme.SUB_DIVISION: insertar_info.insertar_subdivision,
+            ColumnasInforme.NOMBRE_NEGOCIO: insertar_info.insertar_nombre_negocio,
+            ColumnasInforme.UNIDAD_DETALLADA: insertar_info.insertar_unidad_detallada,
         }
 
         for transaccion in [x["nombre"] for x in sorted(columnas, key=lambda x: x["indice"])]:
@@ -69,7 +74,7 @@ class ConsolidarReporteBase(HistoriaUsuario):
 
             df = self._desglozar_columnas(df, columna)
 
-        # df.to_excel("test.xlsx", index=False)
+        df.to_excel("test.xlsx", index=False)
 
     @property
     def ruta_reporte(self) -> Path:
@@ -96,7 +101,7 @@ class ConsolidarReporteBase(HistoriaUsuario):
             logger.warning("No se encontraron transacciones gestionadas en el contexto previo")
             raise ErrorRpa("No se encontraron transacciones gestionadas en el contexto previo")
 
-        for columna in sorted(transacciones, key=lambda x: x["indice"], reverse=True):
+        for columna in sorted(transacciones, key=lambda x: x["indice"]):
             nombre, indice = columna["nombre"], columna["indice"]
             if nombre in df.columns:
                 logger.info("La columna %s ya existe en el DF, se omite su inserción", nombre)
@@ -127,5 +132,5 @@ if __name__ == "__main__":
     from app.dominio.entidades.contexto import ContextoEjecucion
 
     contexto_app = ArranqueBot.arranque()
-    contexto_app.ctx_ejecucion = ContextoEjecucion([ConsolidarReporteBase.codigo_hu], id_ticket=15)
+    contexto_app.ctx_ejecucion = ContextoEjecucion([ConsolidarReporteBase.codigo_hu], id_ticket=16)
     ConsolidarReporteBase(contexto_app).ejecutar()
