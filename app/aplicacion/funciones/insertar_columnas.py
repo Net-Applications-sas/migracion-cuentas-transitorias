@@ -12,6 +12,8 @@ class ColumnasInforme(StrEnum):
     DENOMINACION_COMPRAS = "denominacion_compras"
     LOG_COMPRAS = "logistico_compras"
     PUNTO_RECIBO = "punto_recibo"
+    MAS_DIVISION = "masdivision"
+    PROPIAS_TRANSVERSALES = "propmulti"
 
 
 class InsertarColumnas:
@@ -57,4 +59,10 @@ class InsertarColumnas:
         return df
 
     def insertar_punto_recibo(self, df: pd.DataFrame) -> pd.DataFrame:
+        return df
+
+    def insertar_mas_division(self, df: pd.DataFrame) -> pd.DataFrame:
+        return df
+
+    def insertar_propmulti(self, df: pd.DataFrame) -> pd.DataFrame:
         return df
