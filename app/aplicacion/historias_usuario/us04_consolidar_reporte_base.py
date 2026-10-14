@@ -8,7 +8,7 @@ from pathlib import Path
 import pandas as pd
 from typing_extensions import override
 
-from app.aplicacion.funciones.insertar_informacion import ColumnasInforme, InsertarDatosEnColumnas
+from app.aplicacion.funciones.insertar_informacion import Columnas, InsertarDatosEnColumnas
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
@@ -48,19 +48,21 @@ class ConsolidarReporteBase(HistoriaUsuario):
         columnas = [*transacciones_activas, *columnas_adicionales]
 
         df = self._insertar_columnas_adicionales(df, columnas)
-        insertar_info = InsertarDatosEnColumnas(self._db, self._esquema)
+        insertar_info = InsertarDatosEnColumnas(
+            self._config, self._db, self._esquema, informe=self.ruta_reporte
+        )
 
         metodos_insertart: dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {
-            ColumnasInforme.NIT: insertar_info.insertar_nit,
-            ColumnasInforme.RAZON_SOCIAL: insertar_info.insertar_razon_social,
-            ColumnasInforme.ORGANIZACION_COMPRAS: insertar_info.insertar_organizacion_compras,
-            ColumnasInforme.DENOMINACION_COMPRAS: insertar_info.insertar_denominacion_compras,
-            ColumnasInforme.LOG_COMPRAS: insertar_info.insertar_logistico_compas,
-            ColumnasInforme.PUNTO_RECIBO: insertar_info.insertar_punto_recibo,
-            ColumnasInforme.PROPIAS_TRANSVERSALES: insertar_info.insertar_propmulti,
-            ColumnasInforme.SUB_DIVISION: insertar_info.insertar_subdivision,
-            ColumnasInforme.NOMBRE_NEGOCIO: insertar_info.insertar_nombre_negocio,
-            ColumnasInforme.UNIDAD_DETALLADA: insertar_info.insertar_unidad_detallada,
+            Columnas.NIT: insertar_info.insertar_nit,
+            Columnas.RAZON_SOCIAL: insertar_info.insertar_razon_social,
+            Columnas.ORGANIZACION_COMPRAS: insertar_info.insertar_organizacion_compras,
+            Columnas.DENOMINACION_COMPRAS: insertar_info.insertar_denominacion_compras,
+            Columnas.LOG_COMPRAS: insertar_info.insertar_logistico_compas,
+            Columnas.PUNTO_RECIBO: insertar_info.insertar_punto_recibo,
+            Columnas.PROPIAS_TRANSVERSALES: insertar_info.insertar_propmulti,
+            Columnas.SUB_DIVISION: insertar_info.insertar_subdivision,
+            Columnas.NOMBRE_NEGOCIO: insertar_info.insertar_nombre_negocio,
+            Columnas.UNIDAD_DETALLADA: insertar_info.insertar_unidad_detallada,
         }
 
         for transaccion in [x["nombre"] for x in sorted(columnas, key=lambda x: x["indice"])]:
