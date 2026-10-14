@@ -72,7 +72,10 @@ class ConfiguracionApp(BaseModel):
     NOMBRE_TABLA_CORREOS: str
     TRANSACCION_SE: str
     NOMBRE_TMP_TX: str
-    TRANSACCIONES_ACTIVAS: list[str]
+    TRANSACCIONES_ACTIVAS: str
+    COLUMNAS_ADICIONALES_REPORTE: str
+    NOMBRE_HOJA_PROPMULT: str
+    NOMBRE_HOJA_UNIDAD_DETALLADA: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")

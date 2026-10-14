@@ -118,9 +118,11 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
         ]
 
         # Truncate tables para evitar duplicidad de información en la base de datos
-        for transaccion in self._config.TRANSACCIONES_ACTIVAS:
-            logger.info("Truncando tabla %s.%s", self._esquema, transaccion)
-            self._truncate_table(self._esquema, transaccion)
+        transacciones_activas = json.loads(self._config.TRANSACCIONES_ACTIVAS)
+        for nombre_transaccion in transacciones_activas:
+            nombre_transaccion = nombre_transaccion["nombre"]
+            logger.info("Truncando tabla %s.%s", self._esquema, nombre_transaccion)
+            self._truncate_table(self._esquema, nombre_transaccion)
 
         transacciones_gestionadas: list[str] = []
         for conexion, contrasena in conexiones:
