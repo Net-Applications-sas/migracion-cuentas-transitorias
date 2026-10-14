@@ -48,9 +48,7 @@ class ConsolidarReporteBase(HistoriaUsuario):
         columnas = [*transacciones_activas, *columnas_adicionales]
 
         df = self._insertar_columnas_adicionales(df, columnas)
-        insertar_info = InsertarDatosEnColumnas(
-            self._config, self._db, self._esquema, informe=self.ruta_reporte
-        )
+        insertar_info = InsertarDatosEnColumnas(self._config, self._db, self._esquema)
 
         metodos_insertart: dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {
             Columnas.NIT: insertar_info.insertar_nit,
