@@ -76,6 +76,7 @@ class ConfiguracionApp(BaseModel):
     COLUMNAS_ADICIONALES_REPORTE: str
     NOMBRE_HOJA_PROPMULT: str
     NOMBRE_HOJA_UNIDAD_DETALLADA: str
+    NOMBRE_HOJA_SUBDIVISION: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
