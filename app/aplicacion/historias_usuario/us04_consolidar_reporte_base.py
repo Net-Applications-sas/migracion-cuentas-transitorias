@@ -50,22 +50,23 @@ class ConsolidarReporteBase(HistoriaUsuario):
         df = self._insertar_columnas_adicionales(df, columnas)
         insertar_info = InsertarDatosEnColumnas(self._config, self._db, self._esquema)
 
-        metodos_insertart: dict[str, Callable[[pd.DataFrame], pd.DataFrame]] = {
-            Columnas.NIT: insertar_info.insertar_nit,
-            Columnas.RAZON_SOCIAL: insertar_info.insertar_razon_social,
-            Columnas.ORGANIZACION_COMPRAS: insertar_info.insertar_organizacion_compras,
-            Columnas.DENOMINACION_COMPRAS: insertar_info.insertar_denominacion_compras,
-            Columnas.LOG_COMPRAS: insertar_info.insertar_logistico_compas,
-            Columnas.PUNTO_RECIBO: insertar_info.insertar_punto_recibo,
-            Columnas.PROPIAS_TRANSVERSALES: insertar_info.insertar_propmulti,
-            Columnas.SUB_DIVISION: insertar_info.insertar_subdivision,
-            Columnas.NOMBRE_NEGOCIO: insertar_info.insertar_nombre_negocio,
-            Columnas.UNIDAD_DETALLADA: insertar_info.insertar_unidad_detallada,
-        }
+        # Es necesario mantener un orden de ejecución para las transacciones
+        metodos_insertar: list[tuple[Columnas, Callable[[pd.DataFrame], pd.DataFrame]]] = [
+            (Columnas.NIT, insertar_info.insertar_nit),
+            (Columnas.RAZON_SOCIAL, insertar_info.insertar_razon_social),
+            (Columnas.ORGANIZACION_COMPRAS, insertar_info.insertar_organizacion_compras),
+            (Columnas.DENOMINACION_COMPRAS, insertar_info.insertar_denominacion_compras),
+            (Columnas.LOG_COMPRAS, insertar_info.insertar_logistico_compas),
+            (Columnas.PUNTO_RECIBO, insertar_info.insertar_punto_recibo),
+            (Columnas.PROPIAS_TRANSVERSALES, insertar_info.insertar_propmulti),
+            (Columnas.UNIDAD_DETALLADA, insertar_info.insertar_unidad_detallada),
+            (Columnas.SUB_DIVISION, insertar_info.insertar_sub_division),
+            (Columnas.NOMBRE_NEGOCIO, insertar_info.insertar_nombre_negocio),
+        ]
 
-        for transaccion in [x["nombre"] for x in sorted(columnas, key=lambda x: x["indice"])]:
-            logger.info("Insertando información TX: %s", transaccion)
-            df = metodos_insertart.get(transaccion, lambda x: x)(df)
+        for transaccion in metodos_insertar:
+            logger.info("Insertando información TX: %s", transaccion[0])  # [0] nombre transacción
+            df = transaccion[1](df)  # [1] método ejecución transacción
 
         for columna in ColFechas:
             if columna not in df.columns:
