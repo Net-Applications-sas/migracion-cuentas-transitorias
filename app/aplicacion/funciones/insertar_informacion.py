@@ -7,7 +7,7 @@ from typing import assert_never
 import pandas as pd
 
 from app.dominio.configuracion import ConfiguracionApp
-from app.dominio.entidades.creacion_archivo_base import LookupDB, LookupHoja
+from app.dominio.entidades.creacion_archivo_base import LookupDB, LookupHoja, LookupPersonalizado
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 
 logger = getLogger(__name__)
@@ -28,7 +28,7 @@ class Columnas(StrEnum):
     CEBE = "CeBe"
 
 
-Paso = LookupDB | LookupHoja
+Paso = LookupDB | LookupHoja | LookupPersonalizado
 
 
 class InsertarDatosEnColumnas:
@@ -40,61 +40,62 @@ class InsertarDatosEnColumnas:
 
         # Configuración de información para insertar en le archivo informe base
         self._pasos: tuple[Paso, ...] = (
-            LookupDB(
-                origen=Columnas.DOC_COMPRAS,
-                destino=Columnas.NIT,
-                tabla="nit",
-                clave="documento_compras",
-                valor="nit",
-            ),
-            LookupDB(
-                origen=Columnas.NIT,
-                destino=Columnas.RAZON_SOCIAL,
-                tabla="razon_social",
-                clave="nit",
-                valor="razon_social",
-            ),
-            LookupDB(
-                origen=Columnas.DOC_COMPRAS,
-                destino=Columnas.ORGANIZACION_COMPRAS,
-                tabla="nit",
-                clave="documento_compras",
-                valor="organizacion_compras",
-            ),
-            LookupDB(
-                origen=Columnas.ORGANIZACION_COMPRAS,
-                destino=Columnas.DENOMINACION_COMPRAS,
-                tabla="denominacion_compras",
-                clave="organizacion_compras",
-                valor="denominacion_compras",
-            ),
-            LookupDB(
-                origen=Columnas.DOC_COMPRAS,
-                destino=Columnas.LOG_COMPRAS,
-                tabla="logistico_compras",
-                clave="documento_compras",
-                valor="logistico_compras",
-            ),
-            LookupDB(
-                origen=Columnas.LOG_COMPRAS,
-                destino=Columnas.PUNTO_RECIBO,
-                tabla="punto_recibo",
-                clave="logistico_compras",
-                valor="punto_recibo",
-            ),
-            LookupHoja(
-                origen=Columnas.ORGANIZACION_COMPRAS,
-                destino=Columnas.PROPIAS_TRANSVERSALES,
-                nombre_hoja=config.NOMBRE_HOJA_PROPMULT,
-                clave="organizacion_compras",
-                valor="prop_mult",
-            ),
-            LookupHoja(
+            # LookupDB(
+            #     origen=Columnas.DOC_COMPRAS,
+            #     destino=Columnas.NIT,
+            #     tabla="nit",
+            #     clave="documento_compras",
+            #     valor="nit",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.NIT,
+            #     destino=Columnas.RAZON_SOCIAL,
+            #     tabla="razon_social",
+            #     clave="nit",
+            #     valor="razon_social",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.DOC_COMPRAS,
+            #     destino=Columnas.ORGANIZACION_COMPRAS,
+            #     tabla="nit",
+            #     clave="documento_compras",
+            #     valor="organizacion_compras",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.ORGANIZACION_COMPRAS,
+            #     destino=Columnas.DENOMINACION_COMPRAS,
+            #     tabla="denominacion_compras",
+            #     clave="organizacion_compras",
+            #     valor="denominacion_compras",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.DOC_COMPRAS,
+            #     destino=Columnas.LOG_COMPRAS,
+            #     tabla="logistico_compras",
+            #     clave="documento_compras",
+            #     valor="logistico_compras",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.LOG_COMPRAS,
+            #     destino=Columnas.PUNTO_RECIBO,
+            #     tabla="punto_recibo",
+            #     clave="logistico_compras",
+            #     valor="punto_recibo",
+            # ),
+            # LookupHoja(
+            #     origen=Columnas.ORGANIZACION_COMPRAS,
+            #     destino=Columnas.PROPIAS_TRANSVERSALES,
+            #     nombre_hoja=config.NOMBRE_HOJA_PROPMULT,
+            #     clave="organizacion_compras",
+            #     valor="prop_mult",
+            # ),
+            LookupPersonalizado(  # Este paso tiene una lógica de cálculo personalizada
                 origen=Columnas.CEBE,
                 destino=Columnas.UNIDAD_DETALLADA,
                 nombre_hoja=config.NOMBRE_HOJA_UNIDAD_DETALLADA,
-                clave="cebe",
+                clave="CeBe",
                 valor="unidad_detallada",
+                calcular=self._calcular_unidad_detallada,
             ),
             LookupHoja(
                 origen=Columnas.UNIDAD_DETALLADA,
@@ -120,6 +121,8 @@ class InsertarDatosEnColumnas:
 
     def _lookup(self, paso: Paso, df: pd.DataFrame) -> dict[str, object]:
         match paso:
+            case LookupPersonalizado():  # Punto clave para escalar las necesidades del flujo
+                return paso.calcular(df, paso)  # Retorna un diccionario para mapear
             case LookupDB():
                 claves = df[paso.origen].dropna().astype(str).unique().tolist()
                 return self._consultar_db(paso, claves)
@@ -145,3 +148,21 @@ class InsertarDatosEnColumnas:
         """
         resultado = self._db.seleccionar(consulta=consulta, parametros=tuple(claves))
         return {str(fila[0]): fila[1] for fila in resultado or []}
+
+    def _calcular_unidad_detallada(
+        self, df: pd.DataFrame, paso: LookupPersonalizado
+    ) -> dict[str, object]:
+        reglas_df = self._leer_hoja(nombre_hoja="busqueda-negocios")
+        reglas = {regla[0]: regla[1] for regla in reglas_df.itertuples(index=False)}
+        hoja = self._leer_hoja(paso.nombre_hoja)
+
+        resultado = {}
+        for division, columna in reglas.items():
+            if columna not in hoja.columns:
+                continue
+
+            df_tmp = df[df["Div."] == division].drop_duplicates(subset=["CeBe"], keep="first")
+            hoja_tmp = hoja[hoja["cebe"].astype(str).isin(df_tmp["CeBe"].astype(str))]
+            resultado.update(zip(df_tmp[paso.clave].astype(str), hoja_tmp[columna], strict=True))
+
+        return resultado
