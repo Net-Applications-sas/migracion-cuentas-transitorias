@@ -1,19 +1,27 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
+import pandas as pd
+
 
 @dataclass(frozen=True, slots=True)
-class LookupDB:
+class Lookup:
     origen: str
     destino: str
+    clave: str
+    valor: str
+
+
+@dataclass(frozen=True, slots=True)
+class LookupDB(Lookup):
     tabla: str
-    clave: str
-    valor: str
 
 
 @dataclass(frozen=True, slots=True)
-class LookupHoja:
-    origen: str
-    destino: str
+class LookupHoja(Lookup):
     nombre_hoja: str
-    clave: str
-    valor: str
+
+
+@dataclass(frozen=True, slots=True)
+class LookupPersonalizado(LookupHoja):
+    calcular: Callable[[pd.DataFrame, "LookupPersonalizado"], dict[str, object]]
