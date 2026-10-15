@@ -1,30 +1,16 @@
-from dataclasses import astuple, dataclass
+import functools
 from enum import StrEnum
+from logging import getLogger
 from pathlib import Path
+from typing import assert_never
 
 import pandas as pd
 
 from app.dominio.configuracion import ConfiguracionApp
+from app.dominio.entidades.creacion_archivo_base import LookupDB, LookupHoja, LookupPersonalizado
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 
-
-@dataclass(frozen=True, slots=True)
-class InsertartDesdeDataBase:
-    df: pd.DataFrame
-    columna_origen: str
-    columna_destino: str
-    tabla: str
-    columna_clave: str
-    columna_valor: str
-
-
-@dataclass(frozen=True, slots=True)
-class InsertarDesdeConfiguraciones:
-    df: pd.DataFrame
-    columna_origen: str
-    columna_destino: str
-    nombre_hoja: str
-    columnas: list[str]
+logger = getLogger(__name__)
 
 
 class Columnas(StrEnum):
@@ -34,13 +20,15 @@ class Columnas(StrEnum):
     DENOMINACION_COMPRAS = "denominacion_compras"
     LOG_COMPRAS = "logistico_compras"
     PUNTO_RECIBO = "punto_recibo"
-    MAS_DIVISION = "masdivision"
     PROPIAS_TRANSVERSALES = "prop_multi"
     ORGANIZACION_COMPRAS = "org_compras"
     NOMBRE_NEGOCIO = "nombre_negocio"
     UNIDAD_DETALLADA = "unidad_detallada"
     SUB_DIVISION = "sub_division"
     CEBE = "CeBe"
+
+
+Paso = LookupDB | LookupHoja | LookupPersonalizado
 
 
 class InsertarDatosEnColumnas:
@@ -50,138 +38,131 @@ class InsertarDatosEnColumnas:
         self._esquema = esquema
         self._informe: Path = Path(self._config.RUTA_INPUT) / f"{self._config.NOMBRE_INSUMO}.xlsx"
 
-    def _leer_informe_base(
-        self, nombre_hoja: str, columnas: list[str] | None = None
-    ) -> pd.DataFrame:
-        return pd.read_excel(
-            self._informe, sheet_name=nombre_hoja, usecols=columnas, engine="openpyxl"
+        # Configuración de información para insertar en le archivo informe base
+        self._pasos: tuple[Paso, ...] = (
+            # LookupDB(
+            #     origen=Columnas.DOC_COMPRAS,
+            #     destino=Columnas.NIT,
+            #     tabla="nit",
+            #     clave="documento_compras",
+            #     valor="nit",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.NIT,
+            #     destino=Columnas.RAZON_SOCIAL,
+            #     tabla="razon_social",
+            #     clave="nit",
+            #     valor="razon_social",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.DOC_COMPRAS,
+            #     destino=Columnas.ORGANIZACION_COMPRAS,
+            #     tabla="nit",
+            #     clave="documento_compras",
+            #     valor="organizacion_compras",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.ORGANIZACION_COMPRAS,
+            #     destino=Columnas.DENOMINACION_COMPRAS,
+            #     tabla="denominacion_compras",
+            #     clave="organizacion_compras",
+            #     valor="denominacion_compras",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.DOC_COMPRAS,
+            #     destino=Columnas.LOG_COMPRAS,
+            #     tabla="logistico_compras",
+            #     clave="documento_compras",
+            #     valor="logistico_compras",
+            # ),
+            # LookupDB(
+            #     origen=Columnas.LOG_COMPRAS,
+            #     destino=Columnas.PUNTO_RECIBO,
+            #     tabla="punto_recibo",
+            #     clave="logistico_compras",
+            #     valor="punto_recibo",
+            # ),
+            # LookupHoja(
+            #     origen=Columnas.ORGANIZACION_COMPRAS,
+            #     destino=Columnas.PROPIAS_TRANSVERSALES,
+            #     nombre_hoja=config.NOMBRE_HOJA_PROPMULT,
+            #     clave="organizacion_compras",
+            #     valor="prop_mult",
+            # ),
+            LookupPersonalizado(  # Este paso tiene una lógica de cálculo personalizada
+                origen=Columnas.CEBE,
+                destino=Columnas.UNIDAD_DETALLADA,
+                nombre_hoja=config.NOMBRE_HOJA_UNIDAD_DETALLADA,
+                clave="CeBe",
+                valor="unidad_detallada",
+                calcular=self._calcular_unidad_detallada,
+            ),
+            LookupHoja(
+                origen=Columnas.UNIDAD_DETALLADA,
+                destino=Columnas.SUB_DIVISION,
+                nombre_hoja=config.NOMBRE_HOJA_SUBDIVISION,
+                clave="unidad_detallada",
+                valor="sub_division",
+            ),
+            LookupHoja(
+                origen=Columnas.UNIDAD_DETALLADA,
+                destino=Columnas.NOMBRE_NEGOCIO,
+                nombre_hoja=config.NOMBRE_HOJA_SUBDIVISION,
+                clave="unidad_detallada",
+                valor="nombre_negocio",
+            ),
         )
 
-    def _insertar_desde_bd(self, insercion: InsertartDesdeDataBase) -> pd.DataFrame:
-        df, columna_origen, columna_destino, tabla, columna_clave, columna_valor = astuple(
-            insercion
-        )
-        claves = df[columna_origen].dropna().astype(str).unique().tolist()
-        lookup = self._consultar_lookup(tabla, columna_clave, columna_valor, claves)
-        df[columna_destino] = df[columna_origen].astype("string").map(lookup)
+    def ejecutar(self, df: pd.DataFrame) -> pd.DataFrame:
+        for paso in self._pasos:
+            logger.info(f"Insertando información del paso: {paso.destino}")
+            df[paso.destino] = df[paso.origen].astype(str).map(self._lookup(paso, df))
         return df
 
-    def _consultar_lookup(
-        self, tabla: str, columna_clave: str, columna_valor: str, claves: list[str]
-    ) -> dict[str, object]:
+    def _lookup(self, paso: Paso, df: pd.DataFrame) -> dict[str, object]:
+        match paso:
+            case LookupPersonalizado():  # Punto clave para escalar las necesidades del flujo
+                return paso.calcular(df, paso)  # Retorna un diccionario para mapear
+            case LookupDB():
+                claves = df[paso.origen].dropna().astype(str).unique().tolist()
+                return self._consultar_db(paso, claves)
+            case LookupHoja():
+                hoja = self._leer_hoja(paso.nombre_hoja)
+                return dict(zip(hoja[paso.clave].astype(str), hoja[paso.valor], strict=True))
+            case _:
+                assert_never(paso)  # Para asegurar que todos los casos están cubiertos
+
+    @functools.cache  # noqa: B019
+    def _leer_hoja(self, nombre_hoja: str) -> pd.DataFrame:
+        return pd.read_excel(self._informe, sheet_name=nombre_hoja, engine="openpyxl")
+
+    def _consultar_db(self, paso: LookupDB, claves: list[str]) -> dict[str, object]:
         if not claves:
             return {}
 
         marcadores = ", ".join("?" for _ in claves)
         consulta = f"""
-            SELECT {columna_clave}, {columna_valor}
-            FROM {self._esquema}.{tabla}
-            WHERE {columna_clave} IN ({marcadores})
+            SELECT {paso.clave}, {paso.valor}
+            FROM {self._esquema}.{paso.tabla}
+            WHERE {paso.clave} IN ({marcadores})
         """
         resultado = self._db.seleccionar(consulta=consulta, parametros=tuple(claves))
         return {str(fila[0]): fila[1] for fila in resultado or []}
 
-    def _insertar_desde_configuraciones(
-        self, insercion: InsertarDesdeConfiguraciones
-    ) -> pd.DataFrame:
-        df, columna_origen, columna_destino, nombre_hoja, columnas = astuple(insercion)
-        informe = self._leer_informe_base(nombre_hoja, columnas)
-        lookup = {str(fila[0]): fila[1] for fila in informe.itertuples(index=False, name=None)}
-        df[columna_destino] = df[columna_origen].astype("string").map(lookup)
-        return df
+    def _calcular_unidad_detallada(
+        self, df: pd.DataFrame, paso: LookupPersonalizado
+    ) -> dict[str, object]:
+        reglas_df = self._leer_hoja(nombre_hoja="busqueda-negocios")
+        reglas = {regla[0]: regla[1] for regla in reglas_df.itertuples(index=False)}
+        hoja = self._leer_hoja(paso.nombre_hoja)
 
-    def insertar_nit(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertartDesdeDataBase(
-            df, Columnas.DOC_COMPRAS, Columnas.NIT, "nit", "documento_compras", "nit"
-        )
-        return self._insertar_desde_bd(insercion)
+        resultado = {}
+        for division, columna in reglas.items():
+            if columna not in hoja.columns:
+                continue
 
-    def insertar_razon_social(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertartDesdeDataBase(
-            df, Columnas.NIT, Columnas.RAZON_SOCIAL, "razon_social", "nit", "razon_social"
-        )
-        return self._insertar_desde_bd(insercion)
+            df_tmp = df[df["Div."] == division].drop_duplicates(subset=["CeBe"], keep="first")
+            hoja_tmp = hoja[hoja["cebe"].astype(str).isin(df_tmp["CeBe"].astype(str))]
+            resultado.update(zip(df_tmp[paso.clave].astype(str), hoja_tmp[columna], strict=True))
 
-    def insertar_organizacion_compras(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertartDesdeDataBase(
-            df,
-            Columnas.DOC_COMPRAS,
-            Columnas.ORGANIZACION_COMPRAS,
-            "nit",
-            "documento_compras",
-            "organizacion_compras",
-        )
-        return self._insertar_desde_bd(insercion)
-
-    def insertar_denominacion_compras(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertartDesdeDataBase(
-            df,
-            Columnas.ORGANIZACION_COMPRAS,
-            Columnas.DENOMINACION_COMPRAS,
-            "denominacion_compras",
-            "organizacion_compras",
-            "denominacion_compras",
-        )
-        return self._insertar_desde_bd(insercion)
-
-    def insertar_logistico_compas(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertartDesdeDataBase(
-            df,
-            Columnas.DOC_COMPRAS,
-            Columnas.LOG_COMPRAS,
-            "logistico_compras",
-            "documento_compras",
-            "logistico_compras",
-        )
-        return self._insertar_desde_bd(insercion)
-
-    def insertar_punto_recibo(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertartDesdeDataBase(
-            df,
-            Columnas.LOG_COMPRAS,
-            Columnas.PUNTO_RECIBO,
-            "punto_recibo",
-            "logistico_compras",
-            "punto_recibo",
-        )
-        return self._insertar_desde_bd(insercion)
-
-    def insertar_propmulti(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertarDesdeConfiguraciones(
-            df,
-            Columnas.ORGANIZACION_COMPRAS,
-            Columnas.PROPIAS_TRANSVERSALES,
-            self._config.NOMBRE_HOJA_PROPMULT,
-            ["organizacion_compras", "prop_mult"],
-        )
-        return self._insertar_desde_configuraciones(insercion)
-
-    def insertar_unidad_detallada(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertarDesdeConfiguraciones(
-            df,
-            Columnas.CEBE,
-            Columnas.UNIDAD_DETALLADA,
-            self._config.NOMBRE_HOJA_UNIDAD_DETALLADA,
-            ["cebe", "unidad_detallada"],
-        )
-        return self._insertar_desde_configuraciones(insercion)
-
-    def insertar_sub_division(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertarDesdeConfiguraciones(
-            df,
-            Columnas.UNIDAD_DETALLADA,
-            Columnas.SUB_DIVISION,
-            self._config.NOMBRE_HOJA_SUBDIVISION,
-            ["unidad_detallada", "sub_division"],
-        )
-        return self._insertar_desde_configuraciones(insercion)
-
-    def insertar_nombre_negocio(self, df: pd.DataFrame) -> pd.DataFrame:
-        insercion = InsertarDesdeConfiguraciones(
-            df,
-            Columnas.UNIDAD_DETALLADA,
-            Columnas.NOMBRE_NEGOCIO,
-            self._config.NOMBRE_HOJA_SUBDIVISION,
-            ["unidad_detallada", "nombre_negocio"],
-        )
-        return self._insertar_desde_configuraciones(insercion)
+        return resultado
