@@ -116,7 +116,9 @@ class InsertarDatosEnColumnas:
     def ejecutar(self, df: pd.DataFrame) -> pd.DataFrame:
         for paso in self._pasos:
             logger.info(f"Insertando información del paso: {paso.destino}")
-            df[paso.destino] = df[paso.origen].astype(str).map(self._lookup(paso, df))
+            valores = df[paso.origen].astype(str).map(self._lookup(paso, df))
+            mask = df[paso.destino].isna() | df[paso.destino].astype(str).eq("")
+            df.loc[mask, paso.destino] = valores.loc[mask]
         return df
 
     def _lookup(self, paso: Paso, df: pd.DataFrame) -> dict[str, object]:
@@ -156,13 +158,32 @@ class InsertarDatosEnColumnas:
         reglas = {regla[0]: regla[1] for regla in reglas_df.itertuples(index=False)}
         hoja = self._leer_hoja(paso.nombre_hoja)
 
-        resultado = {}
+        resultado: dict[str, object] = {}
         for division, columna in reglas.items():
             if columna not in hoja.columns:
-                continue
+                # Columna se comporta como json cuando ingresa a esta condición
+                match division:
+                    case "COMD":  # Regla especial para COMD
+                        self._regla_comd(division, df, columna)
+                        continue
+                    case _:
+                        assert_never(columna)
 
             df_tmp = df[df["Div."] == division].drop_duplicates(subset=["CeBe"], keep="first")
             hoja_tmp = hoja[hoja["cebe"].astype(str).isin(df_tmp["CeBe"].astype(str))]
             resultado.update(zip(df_tmp[paso.clave].astype(str), hoja_tmp[columna], strict=True))
 
         return resultado
+
+    def _regla_comd(self, division: str, df: pd.DataFrame, contexto: str) -> None:
+        import json  # Simula un lazy import, solo importa cuando sea necesario para esta función
+
+        reg = json.loads(contexto)  # Diccionario para validación de reglas
+        # Solo aplica la regla para la división COMD
+        mask = df["Div."].astype(str).str.strip().eq(division.strip())
+        df.loc[mask, reg["destino"]] = (
+            df.loc[mask, reg["origen"]]
+            .astype(str)
+            .str.strip()
+            .apply(lambda x: reg["categoria"] if x.startswith(reg["prefijo"]) else reg["default"])
+        )
