@@ -70,7 +70,7 @@ class ConsolidarReporteBase(HistoriaUsuario):
     @property
     def _ruta_informe_final(self) -> Path:
         fecha = self._utilsdb._consultar_fecha_programacion(id_ticket=self._id_ticket)
-        nombre = self._config.NOMBRE_INFORME_FINAL.format(fecha=fecha.strftime("%Y%m%d"))
+        nombre = self._config.NOMBRE_INFORME_FINAL.format(fecha=fecha.strftime("%d%m%Y"))
         return Path(self._config.RUTA_OUTPUT) / f"{nombre}.xlsx"
 
     @property
