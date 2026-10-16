@@ -52,6 +52,8 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             self._depurar_logs(carpeta_logs, dias_permanencia)
             self._depurar_elementos_temporales(carpeta_temporal, dias_permanencia)
 
+        # todo: incluir validación de existencia de archivo de configuraciones
+        # todo: si no existe tomarlo de un repositorio que contenga la versión más reciente insumo
         # Validar el archivo de insumo inicial
         archivo_insumo = f"{self._config.RUTA_INPUT}\\{self._config.NOMBRE_INSUMO}.xlsx"
         self._archivo_configuracion(ruta_archivo=archivo_insumo, hojas=self._config.HOJAS_INSUMO)

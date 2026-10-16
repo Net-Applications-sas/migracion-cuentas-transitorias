@@ -1,11 +1,7 @@
 """Esta historia de usuario mayormente esta encargada de realizar el cargue
 de insumos hacía la base de datos, se asegura que todo este actualizado
 para la ejecución del asistente ditital. En caso de no estarlo se debe reportar
-a los usuarios interesados.
-
-# todo: actualizar las que se toman del excel de insumo (usar truncate)
-# todo: actualizar las que se toman directamente desde SAP (usar truncate)
-"""
+a los usuarios interesados."""
 
 import logging
 

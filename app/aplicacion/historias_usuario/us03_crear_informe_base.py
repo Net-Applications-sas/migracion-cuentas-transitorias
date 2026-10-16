@@ -224,13 +224,3 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
         contexto_dict = json.loads(contexto)
         return Path(contexto_dict["descarga"]["ruta"])
-
-
-if __name__ == "__main__":
-    # todo: eliminar al pasar a producción. Solo para pruebas locales
-    from app.aplicacion.arranque import ArranqueBot
-    from app.dominio.entidades.contexto import ContextoEjecucion
-
-    contexto_app = ArranqueBot.arranque()
-    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=15)
-    GenerarInformeBaseUS03(contexto_app).ejecutar()
