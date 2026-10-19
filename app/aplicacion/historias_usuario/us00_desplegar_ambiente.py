@@ -77,8 +77,8 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             historias = [str(row[0]) for row in (resultado or [])]
             return historias if historias else None
         except Exception as exc:
-            msg = "Error realizando consulta historias usuario %s %s", id_ticket, exc
-            logger.exception(msg)
+            msg = "Error realizando consulta historias usuario %s %s"
+            logger.exception(msg, id_ticket, exc)
             raise ErrorRpa(msg) from exc
 
     @staticmethod
@@ -94,8 +94,8 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             cursor.ejecutar_muchos(consulta=query, parametros=parametros)
             cursor.confirmar()
         except Exception as exc:
-            msg = "Error configurando historias usuario %s %s", id_ticket, exc
-            logger.exception(msg)
+            msg = "Error configurando historias usuario %s %s"
+            logger.exception(msg, id_ticket, exc)
             raise ErrorRpa(msg) from exc
         finally:
             cursor.cerrar()
