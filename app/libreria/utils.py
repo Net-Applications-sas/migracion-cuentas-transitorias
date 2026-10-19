@@ -100,6 +100,14 @@ def leer_archivo_excel(
 
     try:
         df = pd.read_excel(ruta, sheet_name=hoja, usecols=columnas)
+        df = df.map(lambda columna: columna.strip() if isinstance(columna, str) else columna)
+        df = df.map(
+            lambda x: (
+                str(int(x))
+                if isinstance(x, str) and x.isdigit() or isinstance(x, float) and x.is_integer()
+                else x
+            )
+        )
         return df[columnas].drop_duplicates() if columnas else df
     except Exception as e:
         logger.error("Error al leer el archivo Excel: %s", e)
