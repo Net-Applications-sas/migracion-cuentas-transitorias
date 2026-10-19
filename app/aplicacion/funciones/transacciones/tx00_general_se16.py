@@ -44,26 +44,33 @@ class TransaccionSE16(Transaccion):
         self._consulta = query
 
     @override
-    def ejecutar(self) -> Path:
-        self._preparar_consulta()
+    def ejecutar(self) -> Path | None:
+        hay_consulta = self._preparar_consulta()
+        if not hay_consulta:
+            logger.warning("No se ejecutará la transacción %s por falta de datos", self.CODIGO_TX)
+            return None
+
         self._ejecutar_consulta()
         self._exportar_resultado()
         normalizacion(str(self._ruta_salida), list(self.COLUMNAS.keys()), self.COLUMNAS)
 
         return self._ruta_salida
 
-    def _preparar_consulta(self) -> None:
+    def _preparar_consulta(self) -> bool:
         if self._consulta is None:
-            return
+            logger.info("La consulta no fue proporcionada para la transacción %s", self.CODIGO_TX)
+            return False
 
         try:
             resultado = self._db.seleccionar(self._consulta)
             if not resultado:
-                logger.warning("No se encontraron resultados para la consulta")
-                raise ErrorRpa("No se encontraron resultados para la consulta")
+                logger.warning("No se encontraron resultados de la consulta en la base de datos")
+                logger.warning("No se va a realizar gestión en SAP para la transacción %s")
+                return False
 
             columna = pd.Series([row[0] for row in resultado]).drop_duplicates()
             columna.to_clipboard(index=False, header=False)
+            return True
         except Exception as exc:
             msg = "Error realizando la consulta en la base de datos"
             logger.error(msg)
