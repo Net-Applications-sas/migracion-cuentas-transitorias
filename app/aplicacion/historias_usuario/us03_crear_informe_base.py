@@ -157,7 +157,11 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
         transacciones_gestionadas: list[str] = []
         for transaccion in transacciones:
+            logger.info("Ejecutando transacción %s", transaccion.CODIGO_TX)
             archivo = transaccion.ejecutar()
+            if archivo is None:
+                logger.warning("No generó archivo de la transacción %s. Se omite almacenamiento DB")
+                continue
             # Realizar bulk insert en la tabla destinada para almacenar la información descargada
             self._almacenar_informacion(archivo, transaccion.CODIGO_TX)
             transacciones_gestionadas.append(transaccion.CODIGO_TX)
@@ -224,13 +228,3 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
         contexto_dict = json.loads(contexto)
         return Path(contexto_dict["descarga"]["ruta"])
-
-
-if __name__ == "__main__":
-    # todo: eliminar al pasar a producción. Solo para pruebas locales
-    from app.aplicacion.arranque import ArranqueBot
-    from app.dominio.entidades.contexto import ContextoEjecucion
-
-    contexto_app = ArranqueBot.arranque()
-    contexto_app.ctx_ejecucion = ContextoEjecucion([GenerarInformeBaseUS03.codigo_hu], id_ticket=15)
-    GenerarInformeBaseUS03(contexto_app).ejecutar()

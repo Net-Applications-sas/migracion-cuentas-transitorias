@@ -20,7 +20,7 @@ class TransaccionNIT(TransaccionSE16):
     def _query(self) -> str:
         return f"SELECT n.documento_compras FROM {self._config.root.base_datos.esquema}.nit n "
 
-    def _preparar_consulta(self) -> None:
+    def _preparar_consulta(self) -> bool:
         data = self._consultar_registros_archivo()
         if data.empty:
             raise ErrorRpa("No se encontraron documentos de compra en el archivo de insumo")
@@ -28,6 +28,7 @@ class TransaccionNIT(TransaccionSE16):
         registros_db: list = self._consultar_registros_bases_datos()
         data = data[~data[self.COLUMNAS_DOCUMENTO[0]].astype(str).isin(registros_db)]
         data.to_clipboard(index=False, header=False)
+        return True
 
     def _consultar_registros_bases_datos(self) -> list[str]:
         resultado = self._db.seleccionar(self._query)

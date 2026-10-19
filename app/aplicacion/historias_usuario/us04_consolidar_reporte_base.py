@@ -57,7 +57,21 @@ class ConsolidarReporteBase(HistoriaUsuario):
 
             df = self._desglozar_columnas(df, columna)
 
-        df.to_excel("test.xlsx", index=False)
+        df.to_excel(
+            self._ruta_informe_final,
+            index=False,
+            sheet_name=self._config.NOMBRE_HOJA_INFORME_FINAL,
+        )
+        logger.info("Informe final guardado en: %s", self._ruta_informe_final)
+        self._utilsdb.actualizar_contexto_hu(
+            self.codigo_hu, self._id_ticket, {"ruta": str(self._ruta_informe_final)}
+        )
+
+    @property
+    def _ruta_informe_final(self) -> Path:
+        fecha = self._utilsdb._consultar_fecha_programacion(id_ticket=self._id_ticket)
+        nombre = self._config.NOMBRE_INFORME_FINAL.format(fecha=fecha.strftime("%d%m%Y"))
+        return Path(self._config.RUTA_OUTPUT) / f"{nombre}.xlsx"
 
     @property
     def ruta_reporte(self) -> Path:
@@ -106,14 +120,3 @@ class ConsolidarReporteBase(HistoriaUsuario):
             df.insert(posicion, nombre_columna, df_desglosado[nombre_columna])
 
         return df.copy()
-
-
-# Crea codigo para pora hacer ejecucion unitaria
-if __name__ == "__main__":
-    # todo: eliminar al pasar a producción. Solo para pruebas locales
-    from app.aplicacion.arranque import ArranqueBot
-    from app.dominio.entidades.contexto import ContextoEjecucion
-
-    contexto_app = ArranqueBot.arranque()
-    contexto_app.ctx_ejecucion = ContextoEjecucion([ConsolidarReporteBase.codigo_hu], id_ticket=16)
-    ConsolidarReporteBase(contexto_app).ejecutar()

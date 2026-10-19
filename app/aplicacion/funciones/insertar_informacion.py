@@ -8,7 +8,7 @@ import pandas as pd
 
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.creacion_archivo_base import LookupDB, LookupHoja, LookupPersonalizado
-from app.dominio.puertos.base_datos import PuertoBaseDatos
+from app.dominio.puertos.base_datos import CursorBaseDatos, PuertoBaseDatos
 
 logger = getLogger(__name__)
 
@@ -127,7 +127,8 @@ class InsertarDatosEnColumnas:
                 return paso.calcular(df, paso)  # Retorna un diccionario para mapear
             case LookupDB():
                 claves = df[paso.origen].dropna().astype(str).unique().tolist()
-                return self._consultar_db(paso, claves)
+                self._poblar_tabla_temporal(claves)
+                return self._consultar_db(paso)
             case LookupHoja():
                 hoja = self._leer_hoja(paso.nombre_hoja)
                 return dict(zip(hoja[paso.clave].astype(str), hoja[paso.valor], strict=True))
@@ -138,18 +139,42 @@ class InsertarDatosEnColumnas:
     def _leer_hoja(self, nombre_hoja: str) -> pd.DataFrame:
         return pd.read_excel(self._informe, sheet_name=nombre_hoja, engine="openpyxl")
 
-    def _consultar_db(self, paso: LookupDB, claves: list[str]) -> dict[str, object]:
-        if not claves:
-            return {}
-
-        marcadores = ", ".join("?" for _ in claves)
+    def _consultar_db(self, paso: LookupDB) -> dict[str, object]:
         consulta = f"""
             SELECT {paso.clave}, {paso.valor}
             FROM {self._esquema}.{paso.tabla}
-            WHERE {paso.clave} IN ({marcadores})
+            WHERE {paso.clave} IN (SELECT ta.argumento FROM {self._esquema}.tmp_argumentos ta)
         """
-        resultado = self._db.seleccionar(consulta=consulta, parametros=tuple(claves))
+        resultado = self._db.seleccionar(consulta=consulta)
         return {str(fila[0]): fila[1] for fila in resultado or []}
+
+    def _poblar_tabla_temporal(self, claves: list[str]) -> None:
+        if not claves:
+            logger.warning("No se proporcionaron claves para poblar la tabla temporal")
+            raise ValueError("No se proporcionaron claves para poblar la tabla temporal")
+
+        consulta = f"INSERT INTO {self._esquema}.tmp_argumentos (argumento) VALUES (?)"
+        cursor = self._db.conectar()
+
+        try:
+            self._truncar_tabla_temporal(cursor)
+            cursor.ejecutar_muchos(consulta=consulta, parametros=[(clave,) for clave in claves])
+            cursor.confirmar()
+        except Exception as exc:
+            cursor.revertir()
+            logger.error("Error poblando la tabla temporal: %s", exc)
+            raise
+        finally:
+            cursor.cerrar()
+
+    def _truncar_tabla_temporal(self, cursor: CursorBaseDatos) -> None:
+        try:
+            cursor.ejecutar(consulta=f"TRUNCATE TABLE {self._esquema}.tmp_argumentos")
+            cursor.confirmar()
+        except Exception as exc:
+            cursor.revertir()
+            logger.error("Error truncando la tabla temporal: %s", exc)
+            raise
 
     def _calcular_unidad_detallada(
         self, df: pd.DataFrame, paso: LookupPersonalizado
@@ -157,6 +182,12 @@ class InsertarDatosEnColumnas:
         reglas_df = self._leer_hoja(nombre_hoja="busqueda-negocios")
         reglas = {regla[0]: regla[1] for regla in reglas_df.itertuples(index=False)}
         hoja = self._leer_hoja(paso.nombre_hoja)
+
+        hoja_idx = (
+            hoja.assign(cebe=hoja["cebe"].astype(str))
+            .drop_duplicates(subset=["cebe"], keep="first")
+            .set_index("cebe")
+        )
 
         resultado: dict[str, object] = {}
         for division, columna in reglas.items():
@@ -170,8 +201,19 @@ class InsertarDatosEnColumnas:
                         assert_never(columna)
 
             df_tmp = df[df["Div."] == division].drop_duplicates(subset=["CeBe"], keep="first")
-            hoja_tmp = hoja[hoja["cebe"].astype(str).isin(df_tmp["CeBe"].astype(str))]
-            resultado.update(zip(df_tmp[paso.clave].astype(str), hoja_tmp[columna], strict=True))
+            cebes = df_tmp["CeBe"].astype(str)
+
+            existe = cebes.isin(hoja_idx.index)
+            valores = cebes.map(hoja_idx[columna]).where(existe, "VALOR NO ENCONTRADO")
+            if not existe.all():
+                logger.warning(
+                    "No se encontraron valores para la columna '%s'. Hoja '%s'. División '%s': %s",
+                    columna,
+                    paso.nombre_hoja,
+                    division,
+                    cebes[~existe].tolist(),
+                )
+            resultado.update(zip(df_tmp[paso.clave].astype(str), valores, strict=True))
 
         return resultado
 

@@ -2,6 +2,7 @@
 fin del proceso completo."""
 
 import logging
+import time
 
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
@@ -21,6 +22,7 @@ class Tuberia:
         self._utilsdb = UtilidadesDB(self._config, self._base_datos)
 
     def ejecutar(self) -> int:
+        inicio = time.time()  # Necesario para calcular el tiempo total de ejecución y registrarlo
         logger.info(self._config.root.logs.mensaje_inicio)
         logger.info("HU recibidas: %d", len(self._historias_usuario))
         # self._notificador.notificar(
@@ -57,6 +59,9 @@ class Tuberia:
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
                     self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
             except Exception as exc:
+                # todo: enviar screenshot cuando ocurra un error en la ejecución de una historia de usuario
+                error_image = logger.error("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
+                print(error_image)
                 logger.exception("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
 
                 self._notificador.notificar(
@@ -71,12 +76,16 @@ class Tuberia:
                 codigo_salida = 1
                 break
 
+        fin = time.time()
+        logger.info("Tiempo total de ejecución: %f segundos", fin - inicio)
+        tiempo_total = time.strftime("%H:%M:%S", time.gmtime(fin - inicio))
+        logger.info("Tiempo total de ejecución formateado: %s", tiempo_total)
         # self._notificador.notificar(
         #     asunto=str(self._config.NOTIFICACION_FIN),
         #     detalles=(
-        #         """Ël proceso RPA ha finalizado correctamente. Todas las tareas
+        #         f"""Ël proceso RPA ha finalizado correctamente. Todas las tareas
         #         programadas se completaron. Por favor revise el historial de
-        #         mensajes para los resultados."""
+        #         mensajes para los resultados. Tiempo total de ejecución: {tiempo_total}"""
         #     ),
         #     estado="completado",
         # )

@@ -1,4 +1,6 @@
+import codecs
 import logging
+import shutil
 from datetime import date, datetime
 from pathlib import Path
 
@@ -37,29 +39,50 @@ def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None 
 
 def normalizar_archivo_csv(file: str) -> Path:
     logger.info("Eliminando caracteres especiales del archivo CSV | archivo=%s", file)
-    encodings: list[str] = ["utf-8", "utf-16-le", "latin-1"]
-    contenido: str | None = None
+    shutil.copy(file, f"{file}.bak")  # Crear copia de seguridad del archivo original
+    ruta = Path(file)
+    raw = ruta.read_bytes()
 
-    for enconding in encodings:
-        try:
-            with open(file, encoding=enconding) as f:
-                contenido = f.read()
-            break
-        except UnicodeDecodeError:
-            logger.debug("No se pudo leer el archivo con encoding %s, intentando otro", enconding)
-            continue
+    if not raw.strip():
+        logger.warning("El archivo CSV está vacío | archivo=%s", file)
+        raise ValueError(f"El archivo {file} está vacío")
 
-    if not contenido:
-        raise ValueError(f"No se pudo leer archivo {file} con los encodings probados: {encodings}")
+    encoding = detectar_encoding(raw)
+    logger.info("Encoding detectado: %s | archivo=%s", encoding, file)
 
+    contenido = raw.decode(encoding)
     contenido = contenido.replace('"', "")
 
-    logger.info("Caracteres especiales eliminados del archivo CSV | archivo=%s", file)
-    logger.info("Normalizando encoding de archivo | archivo=%s", file)
-    with open(file, "w", encoding="utf-8") as f:  # Normalizar a UTF-8 para manejar estandar
-        f.write(contenido)
+    ruta.write_text(contenido, encoding="utf-8", newline="")
+    logger.info("Archivo CSV normalizado y guardado | archivo=%s", file)
+    return ruta
 
-    return Path(file)
+
+def detectar_encoding(raw: bytes) -> str:
+    if raw.startswith(codecs.BOM_UTF8):
+        return "utf-8-sig"
+    if raw.startswith(codecs.BOM_UTF16_LE) or raw.startswith(codecs.BOM_UTF16_BE):
+        return "utf-16"
+
+    muestra = raw[:4000]
+    if muestra:
+        impares, pares = muestra[1::2], muestra[0::2]
+        if impares.count(0) > len(impares) * 0.3:
+            return "utf-16-le"
+        if pares.count(0) > len(pares) * 0.3:
+            return "utf-16-be"
+
+    try:
+        raw.decode("utf-8")
+        return "utf-8"
+    except UnicodeDecodeError:
+        pass
+
+    try:
+        raw.decode("cp1252")
+        return "cp1252"
+    except UnicodeDecodeError:
+        return "latin-1"
 
 
 def leer_archivo_excel(
@@ -77,6 +100,14 @@ def leer_archivo_excel(
 
     try:
         df = pd.read_excel(ruta, sheet_name=hoja, usecols=columnas)
+        df = df.map(lambda columna: columna.strip() if isinstance(columna, str) else columna)
+        df = df.map(
+            lambda x: (
+                str(int(x))
+                if isinstance(x, str) and x.isdigit() or isinstance(x, float) and x.is_integer()
+                else x
+            )
+        )
         return df[columnas].drop_duplicates() if columnas else df
     except Exception as e:
         logger.error("Error al leer el archivo Excel: %s", e)

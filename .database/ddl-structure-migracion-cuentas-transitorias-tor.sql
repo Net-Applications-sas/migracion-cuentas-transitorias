@@ -121,6 +121,11 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.punto_recibo(
 	punto_recibo VARCHAR(MAX) NOT NULL, 
 );
 
+-- Crear tabla temporal para hacer el join evitando restricción de cantidad de paramétros
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.tmp_argumentos(
+	argumento VARCHAR(MAX) NOT NULL
+);
+
 -- CREACIÓN DE PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
 CREATE TRIGGER trg_actualizar_ticket_insumo
 ON RPA_QA.CuentaTransitoriaMig.ticket_insumo
