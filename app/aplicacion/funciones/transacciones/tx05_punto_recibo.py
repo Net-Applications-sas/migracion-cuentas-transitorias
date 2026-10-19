@@ -18,4 +18,5 @@ class TransaccionPuntoRecibo(TransaccionSE16):
         FROM {self._config.root.base_datos.esquema}.logistico_compras lc
         WHERE lc.logistico_compras NOT IN (SELECT pr.logistico_compras
         FROM {self._config.root.base_datos.esquema}.punto_recibo pr)
+        AND lc.logistico_compras NOT LIKE '%NO ENCONTRADO%'
         """

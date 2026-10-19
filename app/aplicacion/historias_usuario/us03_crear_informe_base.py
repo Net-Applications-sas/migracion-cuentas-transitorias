@@ -157,7 +157,11 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
 
         transacciones_gestionadas: list[str] = []
         for transaccion in transacciones:
+            logger.info("Ejecutando transacción %s", transaccion.CODIGO_TX)
             archivo = transaccion.ejecutar()
+            if archivo is None:
+                logger.warning("No generó archivo de la transacción %s. Se omite almacenamiento DB")
+                continue
             # Realizar bulk insert en la tabla destinada para almacenar la información descargada
             self._almacenar_informacion(archivo, transaccion.CODIGO_TX)
             transacciones_gestionadas.append(transaccion.CODIGO_TX)

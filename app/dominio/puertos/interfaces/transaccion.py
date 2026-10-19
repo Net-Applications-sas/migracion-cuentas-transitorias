@@ -20,7 +20,7 @@ class Transaccion(ABC):
         return self.__class__.__name__
 
     @abstractmethod
-    def ejecutar(self) -> Path:
+    def ejecutar(self) -> Path | None:
         """Ejecuta la lógica de negocio de la transacción"""
         raise NotImplementedError
 
