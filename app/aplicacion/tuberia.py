@@ -59,6 +59,9 @@ class Tuberia:
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
                     self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
             except Exception as exc:
+                # todo: enviar screenshot cuando ocurra un error en la ejecución de una historia de usuario
+                error_image = logger.error("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
+                print(error_image)
                 logger.exception("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
 
                 self._notificador.notificar(
