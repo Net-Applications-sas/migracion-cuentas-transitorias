@@ -29,15 +29,15 @@ class Tuberia:
         logger.info(self._config.root.logs.mensaje_inicio)
         logger.info("HU recibidas: %d", len(self._historias_usuario))
 
-        # self._notificador.notificar(
-        #     asunto=str(self._config.NOTIFICACION_INICIO),
-        #     detalles=(
-        #         """El proceso RPA ha iniciado correctamente. Durante la ejecución,
-        #         se informará el estado del proceso, incluyendo su finalización o
-        #         cualquier error que pueda presentarse."""
-        #     ),
-        #     estado="pendiente",
-        # )
+        self._notificador.notificar(
+            asunto=str(self._config.NOTIFICACION_INICIO),
+            detalles=(
+                """El proceso RPA ha iniciado correctamente. Durante la ejecución,
+                se informará el estado del proceso, incluyendo su finalización o
+                cualquier error que pueda presentarse."""
+            ),
+            estado="pendiente",
+        )
 
         codigo_salida = 0
         for hu in self._historias_usuario:
@@ -71,7 +71,11 @@ class Tuberia:
                 # Notificar a ambos usuarios (soporte y negocio)
                 self._notificar_error(hu, exc, screenshot=error_image)
                 self._notificar_error(hu, exc, screenshot=error_image, soporte=True)
+                assert self._ctx_app.ctx_ejecucion is not None, "ctx_ejecucion no puede ser None"
 
+                self._utilsdb.actualizar_ticket(
+                    self._ctx_app.ctx_ejecucion.id_ticket, f"ERROR EN {hu.codigo_hu}"
+                )
                 codigo_salida = 1
                 break
 
@@ -81,19 +85,25 @@ class Tuberia:
         logger.info("Tiempo total de ejecución: %f segundos", fin - inicio)
         logger.info("Tiempo total de ejecución formateado: %s", tiempo_total)
 
-        # self._notificador.notificar(
-        #     asunto=str(self._config.NOTIFICACION_FIN),
-        #     detalles=(
-        #         f"""Ël proceso RPA ha finalizado correctamente. Todas las tareas
-        #         programadas se completaron. Por favor revise el historial de
-        #         mensajes para los resultados. Tiempo total de ejecución: {tiempo_total}"""
-        #     ),
-        #     estado="completado",
-        # )
+        self._notificador.notificar(
+            asunto=str(self._config.NOTIFICACION_FIN),
+            detalles=(
+                f"""Ël proceso RPA ha finalizado correctamente. Todas las tareas
+                programadas se completaron. Por favor revise el historial de
+                mensajes para los resultados. Tiempo total de ejecución: {tiempo_total}"""
+            ),
+            estado="completado",
+        )
 
         logger.info("%s | codigo_salida=%d", self._config.root.logs.mensaje_final, codigo_salida)
         logger.info(self._config.root.logs.mensaje_final)
-        # todo: actualizar el ticket despues de terminada la ejecución de todas las HU
+
+        if codigo_salida == 0 and self._ctx_app.ctx_ejecucion is not None:
+            self._utilsdb.actualizar_ticket(
+                id_ticket=self._ctx_app.ctx_ejecucion.id_ticket,
+                observaciones="PROCESO RPA FINALIZADO CORRECTAMENTE",
+                estado=1,
+            )
         return codigo_salida
 
     def _notificar_error(
