@@ -60,29 +60,25 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
 
         # Creación y validación de los tickets de insumo y la información de las hitorias de usuario
         id_ticket = self._obtener_ticket_insumo()
-        hu_activas = self._obtener_historias_activas(
-            self._db, self._config.root.base_datos.esquema, self._config, id_ticket
-        )
+        hu_activas = self._historias_activas(self._db, self._esquema, self._config, id_ticket)
         self._contexto_app.ctx_ejecucion = ContextoEjecucion(hu_activas, id_ticket)
 
     @staticmethod
-    def _obtener_historias_por_ticket(
-        db: PuertoBaseDatos, esquema: str, id_ticket: int
-    ) -> list[str] | None:
+    def _historias_por_ticket(db: PuertoBaseDatos, esquema: str, id_ticket: int) -> list[str]:
         logger.info("Consultando historias de usuario asociadas al ticket %s", id_ticket)
         query = f"SELECT codigo_hu FROM {esquema}.control_hu WHERE id_ticket = ? AND estado = ?"
 
         try:
             resultado = db.seleccionar(consulta=query, parametros=(id_ticket, 0))
             historias = [str(row[0]) for row in (resultado or [])]
-            return historias if historias else None
+            return historias
         except Exception as exc:
             msg = "Error realizando consulta historias usuario %s %s"
             logger.exception(msg, id_ticket, exc)
             raise ErrorRpa(msg) from exc
 
     @staticmethod
-    def _configurar_historias_por_ticket(
+    def _set_historias_por_ticket(
         db: PuertoBaseDatos, esquema: str, id_ticket: int, historias: list[str]
     ) -> None:
         logger.info("Configurando historias de usuario para el ticket %s", id_ticket)
@@ -100,30 +96,49 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         finally:
             cursor.cerrar()
 
-    @staticmethod
-    def _obtener_historias_activas(
-        db: PuertoBaseDatos, esquema: str, config: ConfiguracionApp, id_ticket: int
+    def _historias_activas(
+        self, db: PuertoBaseDatos, esquema: str, config: ConfiguracionApp, id_ticket: int
     ) -> list[str]:
         # Consulta el estado actual de las historias de usuario activas
         logger.info("Realizando consulta de historias de usuario activas")
         try:
-            historias_por_ticket = DespliegueAmbienteUS00._obtener_historias_por_ticket(
-                db, esquema, id_ticket
-            )
-            if not historias_por_ticket:
-                historias = config.HISTORIAS_ACTIVAS
-                DespliegueAmbienteUS00._configurar_historias_por_ticket(
-                    db, esquema, id_ticket, historias
-                )
-                return historias
+            historias_por_ticket = self._historias_por_ticket(db, esquema, id_ticket)
+            historias_en_db = self._validar_historias_en_db(id_ticket)
 
-            if historias_por_ticket is None:
-                raise ValueError("Las historias por ticket son None, debería tener valor consulta")
+            if not historias_por_ticket and not historias_en_db:
+                historias = config.HISTORIAS_ACTIVAS
+                DespliegueAmbienteUS00._set_historias_por_ticket(db, esquema, id_ticket, historias)
+                return historias
 
             return historias_por_ticket
         except Exception as exc:
             logger.exception("Error realizando la consulta de historias de usuario activas %s", exc)
             raise ErrorRpa("Error realizando la obtención de historias de usuario activas") from exc
+
+    def _validar_historias_en_db(self, id_ticket: int) -> int:
+        # Validar si las historias de usuario activas están presentes en la base de datos
+        logger.info("Validando historias de usuario activas en la base de datos")
+        query = f"""SELECT CASE 
+        WHEN EXISTS(	
+            SELECT 1
+            FROM {self._esquema}.control_hu ch 
+            WHERE ch.id_ticket = ?
+        )
+        THEN 1
+        ELSE 0
+        END AS historias_ingresadas;
+        """
+
+        try:
+            resultado = self._db.seleccionar(consulta=query, parametros=(id_ticket,))
+            if not resultado or not isinstance(resultado[0][0], int):
+                raise ValueError("Error validando historias de usuario activas en la base de datos")
+
+            return resultado[0][0]
+        except Exception as exc:
+            msg = "Error realizando validación HU activas en la base de datos %s"
+            logger.exception(msg, exc)
+            raise ErrorRpa(msg) from exc
 
     def _buscar_ticket_activo(self) -> int | None:
         query = f"""
