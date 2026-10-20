@@ -146,3 +146,13 @@ class ManejadorArchivoDiario(logging.FileHandler):
 
     def _construir_nombre(self, fecha: str) -> Path:
         return self.directorio_logs / f"LOG_{self.nombre_equipo}_{self.nombre_usuario}_{fecha}.log"
+
+
+# Función especial para ser reutilizada en la obtención del archivo de log actual
+def obtener_ruta_log() -> Path | None:
+    raiz = logging.getLogger()
+    for manejador in raiz.handlers:
+        if isinstance(manejador, ManejadorArchivoDiario):
+            return Path(manejador.baseFilename)
+
+    return None

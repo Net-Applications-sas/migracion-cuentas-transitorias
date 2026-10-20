@@ -3,10 +3,12 @@ fin del proceso completo."""
 
 import logging
 import time
+from pathlib import Path
 
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
+from app.libreria.configuracion_logging import obtener_ruta_log
 
 logger = logging.getLogger(__name__)
 
@@ -23,8 +25,10 @@ class Tuberia:
 
     def ejecutar(self) -> int:
         inicio = time.time()  # Necesario para calcular el tiempo total de ejecución y registrarlo
+
         logger.info(self._config.root.logs.mensaje_inicio)
         logger.info("HU recibidas: %d", len(self._historias_usuario))
+
         # self._notificador.notificar(
         #     asunto=str(self._config.NOTIFICACION_INICIO),
         #     detalles=(
@@ -36,7 +40,6 @@ class Tuberia:
         # )
 
         codigo_salida = 0
-
         for hu in self._historias_usuario:
             try:
                 # Se consulta ctx_ejecucion en cada iteración, directamente desde ctx_app,
@@ -58,28 +61,26 @@ class Tuberia:
 
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
                     self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
-            except Exception as exc:
-                # todo: enviar screenshot cuando ocurra un error en la ejecución de una historia de usuario
-                error_image = logger.error("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
-                print(error_image)
-                logger.exception("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
 
-                self._notificador.notificar(
-                    asunto=str(self._config.NOTIFICACION_ERROR),
-                    detalles=(
-                        f"""El proceso RPA finalizó debido a un error durante la ejecución. Revise 
-                        el detalle del error en el registro correspondiente e intente nuevamente si 
-                        es necesario. Detalle del error: error en {hu.nombre} - {str(exc)}"""
-                    ),
-                    estado="error",
-                )
+            except Exception as exc:
+                logger.debug("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
+                error_image = logger.error("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
+                logger.debug("Ruta del pantallazo de error: %s", error_image)
+                assert isinstance(error_image, Path), "Se esperaba que error_image fuera tipo Path"
+
+                # Notificar a ambos usuarios (soporte y negocio)
+                self._notificar_error(hu, exc, screenshot=error_image)
+                self._notificar_error(hu, exc, screenshot=error_image, soporte=True)
+
                 codigo_salida = 1
                 break
 
         fin = time.time()
-        logger.info("Tiempo total de ejecución: %f segundos", fin - inicio)
         tiempo_total = time.strftime("%H:%M:%S", time.gmtime(fin - inicio))
+
+        logger.info("Tiempo total de ejecución: %f segundos", fin - inicio)
         logger.info("Tiempo total de ejecución formateado: %s", tiempo_total)
+
         # self._notificador.notificar(
         #     asunto=str(self._config.NOTIFICACION_FIN),
         #     detalles=(
@@ -89,6 +90,31 @@ class Tuberia:
         #     ),
         #     estado="completado",
         # )
+
         logger.info("%s | codigo_salida=%d", self._config.root.logs.mensaje_final, codigo_salida)
         logger.info(self._config.root.logs.mensaje_final)
+        # todo: actualizar el ticket despues de terminada la ejecución de todas las HU
         return codigo_salida
+
+    def _notificar_error(
+        self, hu: HistoriaUsuario, exc: Exception, screenshot: Path, soporte: bool = False
+    ) -> None:
+        adjuntos: list[Path] = [screenshot]  # Se envia el pantallazo para cualquier correo
+        if soporte:
+            # Obtener ruta de log para adjuntar al correo de soporte
+            ruta_log = obtener_ruta_log()
+            if ruta_log is not None and ruta_log.exists():
+                adjuntos.append(ruta_log)
+
+        adjuntos_finales = [str(adjunto) for adjunto in adjuntos if adjunto.exists()]
+        self._notificador.notificar(
+            asunto=str(self._config.NOTIFICACION_ERROR),
+            detalles=(
+                f"""El proceso RPA finalizó debido a un error durante la ejecución. Revise 
+                el detalle del error en el registro correspondiente e intente nuevamente si 
+                es necesario. Detalle del error: error en {hu.nombre} - {str(exc)}"""
+            ),
+            estado="error",
+            adjuntos=adjuntos_finales if adjuntos_finales else None,
+            soporte=soporte,
+        )
