@@ -1,9 +1,11 @@
 import logging
+from pathlib import Path
 
 from exchangelib import (
     IMPERSONATION,
     Account,
     Configuration,
+    FileAttachment,
     HTMLBody,
     Message,
     OAuth2Credentials,
@@ -55,15 +57,21 @@ class RemitenteCorreoEWS(RemitenteCorreo):
             to_recipients=correo.para,
             cc_recipients=correo.cc or [],
         )
+        # Adjuntar archivos si son proporcionados
+        if correo.adjuntos:
+            for ruta in correo.adjuntos:
+                # Convertir a tipo especial para poder adjuntar
+                if not Path(ruta).exists():
+                    logger.warning("El archivo adjunto no existe: %s", ruta)
+                    continue
+
+                with open(ruta, "rb") as archivo:
+                    mensaje.attach(FileAttachment(name=Path(ruta).name, content=archivo.read()))
 
         try:
             mensaje.send()
         except EWSError as exc:
-            logger.error(
-                "Fallo al enviar correo '%s' a %s: %s", correo.asunto, correo.para, exc
-            )
-            raise ErrorRemitenteEWS(
-                f"No se pudo enviar el correo '{correo.asunto}'"
-            ) from exc
+            logger.error("Fallo al enviar correo '%s' a %s: %s", correo.asunto, correo.para, exc)
+            raise ErrorRemitenteEWS(f"No se pudo enviar el correo '{correo.asunto}'") from exc
 
         logger.info("Correo '%s' enviado a %s", correo.asunto, correo.para)

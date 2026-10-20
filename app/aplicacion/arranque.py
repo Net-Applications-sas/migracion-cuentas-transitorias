@@ -44,5 +44,5 @@ class ArranqueBot:
             secreto=config_raiz.ews.secreto,
             servidor=config_raiz.ews.servidor,
         )
-        correos_to, correos_cc = obtener_correos_insumo.obtener_correos_notificacion(config)
-        return ServicioNotificacion(RemitenteCorreoEWS(config_ews), config, correos_to, correos_cc)
+        destinatarios = obtener_correos_insumo.obtener_correos_notificacion(config)
+        return ServicioNotificacion(RemitenteCorreoEWS(config_ews), config, destinatarios)

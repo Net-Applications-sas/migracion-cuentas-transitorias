@@ -3,7 +3,7 @@ from typing import Literal
 
 from app.aplicacion.funciones.parametros_config import ConfiguracionApp
 from app.aplicacion.notificaciones.mensajes import obtener_html
-from app.dominio.entidades.correo import Correo
+from app.dominio.entidades.correo import Correo, TiposDestinatarios
 from app.dominio.puertos.correo import RemitenteCorreo
 
 logger = logging.getLogger(__name__)
@@ -18,33 +18,35 @@ class ServicioNotificacion:
     """
 
     def __init__(
-        self,
-        remitente: RemitenteCorreo,
-        config: ConfiguracionApp,
-        para: list[str],
-        cc: list[str] | None = None,
+        self, remitente: RemitenteCorreo, config: ConfiguracionApp, to: TiposDestinatarios
     ) -> None:
-        self._config = config
-        self._remitente = remitente
-        self._destinatarios = para
-        self._copia = cc
+        self._config, self._remitente = config, remitente
+        self._copia, self._soporte = to.copia_negocio, to.soporte
+        self._para = to.negocio + to.soporte
 
-    def _enviar(self, asunto: str, cuerpo: str) -> None:
-        correo = Correo(asunto=asunto, cuerpo=cuerpo, para=self._destinatarios, cc=self._copia)
+    def notificar(
+        self,
+        asunto: str,
+        detalles: str,
+        estado: EstadoEjecucion,
+        adjuntos: list[str] | None = None,
+        soporte: bool = False,
+    ) -> None:
+        self._para = self._soporte if soporte else self._para
+        logger.info("Enviando notificación | asunto=%s | estado=%s", asunto, estado)
+
+        self._enviar(
+            asunto=asunto,
+            cuerpo=obtener_html(
+                asunto, detalles, estado, self._config.NOMBRE_PROCESO, self._config.NICKNAME_PROCESO
+            ),
+            adjuntos=adjuntos,
+        )
+
+    def _enviar(self, asunto: str, cuerpo: str, adjuntos: list[str] | None = None) -> None:
+        correo = Correo(asunto, cuerpo, self._para or [], cc=self._copia, adjuntos=adjuntos)
         try:
             self._remitente.enviar(correo)
         except Exception:
             # Si falla el envío del correo, no debe tumbar el proceso principal
-            logger.exception("No se pudo enviar la notificación '%s'", asunto)
-
-    def notificar(self, asunto: str, detalles: str, estado: EstadoEjecucion) -> None:
-        self._enviar(
-            asunto=asunto,
-            cuerpo=obtener_html(
-                titulo=asunto,
-                descripcion=detalles,
-                estado=estado,
-                nombre=str(self._config.NOMBRE_PROCESO),
-                apodo=str(self._config.NICKNAME_PROCESO),
-            ),
-        )
+            logger.warning("No se pudo enviar la notificación '%s'", asunto)
