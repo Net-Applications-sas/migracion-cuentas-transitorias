@@ -57,6 +57,7 @@ class ConsolidarReporteBase(HistoriaUsuario):
 
             df = self._desglozar_columnas(df, columna)
 
+        df = self._suprimir_columnas(df)  # Suprimir columnas que no se necesita en el informe final
         df.to_excel(
             self._ruta_informe_final,
             index=False,
@@ -66,6 +67,10 @@ class ConsolidarReporteBase(HistoriaUsuario):
         self._utilsdb.actualizar_contexto_hu(
             self.codigo_hu, self._id_ticket, {"ruta": str(self._ruta_informe_final)}
         )
+
+    def _suprimir_columnas(self, df: pd.DataFrame) -> pd.DataFrame:
+        columnas_a_suprimir = self._config.COLUMNAS_A_SUPRIMIR_INFORME
+        return df.drop(columns=columnas_a_suprimir, errors="ignore")
 
     @property
     def _ruta_informe_final(self) -> Path:
