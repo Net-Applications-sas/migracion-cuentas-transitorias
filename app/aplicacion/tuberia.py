@@ -30,12 +30,8 @@ class Tuberia:
         logger.info("HU recibidas: %d", len(self._historias_usuario))
 
         self._notificador.notificar(
-            asunto=str(self._config.NOTIFICACION_INICIO),
-            detalles=(
-                """El proceso RPA ha iniciado correctamente. Durante la ejecución,
-                se informará el estado del proceso, incluyendo su finalización o
-                cualquier error que pueda presentarse."""
-            ),
+            asunto=(self._config.NOTIFICACION_INICIO),
+            detalles=(self._config.MENSAJE_NOTIFICACION_INICIO),
             estado="pendiente",
         )
 
@@ -58,6 +54,7 @@ class Tuberia:
                 logger.info("Inicio ejecución HU | codigo=%s | nombre=%s", hu.codigo_hu, hu.nombre)
                 hu.ejecutar()
                 logger.info("Fin ejecución HU | codigo=%s | nombre=%s", hu.codigo_hu, hu.nombre)
+                raise ValueError("Error ejemplo")
 
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
                     self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
@@ -87,11 +84,7 @@ class Tuberia:
 
         self._notificador.notificar(
             asunto=str(self._config.NOTIFICACION_FIN),
-            detalles=(
-                f"""Ël proceso RPA ha finalizado correctamente. Todas las tareas
-                programadas se completaron. Por favor revise el historial de
-                mensajes para los resultados. Tiempo total de ejecución: {tiempo_total}"""
-            ),
+            detalles=(self._config.MENSAJE_NOTIFICACION_FINAL.format(tiempo_total=tiempo_total)),
             estado="completado",
         )
 
@@ -119,11 +112,7 @@ class Tuberia:
         adjuntos_finales = [str(adjunto) for adjunto in adjuntos if adjunto.exists()]
         self._notificador.notificar(
             asunto=str(self._config.NOTIFICACION_ERROR),
-            detalles=(
-                f"""El proceso RPA finalizó debido a un error durante la ejecución. Revise 
-                el detalle del error en el registro correspondiente e intente nuevamente si 
-                es necesario. Detalle del error: error en {hu.nombre} - {str(exc)}"""
-            ),
+            detalles=(self._config.MENSAJE_NOTIFICACION_ERROR.format(hu=hu.codigo_hu, error=exc)),
             estado="error",
             adjuntos=adjuntos_finales if adjuntos_finales else None,
             soporte=soporte,

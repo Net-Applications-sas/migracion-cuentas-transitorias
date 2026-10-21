@@ -79,6 +79,9 @@ class ConfiguracionApp(BaseModel):
     NOMBRE_HOJA_SUBDIVISION: str
     NOMBRE_INFORME_FINAL: str
     NOMBRE_HOJA_INFORME_FINAL: str
+    MENSAJE_NOTIFICACION_INICIO: str
+    MENSAJE_NOTIFICACION_FINAL: str
+    MENSAJE_NOTIFICACION_ERROR: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
