@@ -47,6 +47,6 @@ class ServicioNotificacion:
         correo = Correo(asunto, cuerpo, self._para or [], cc=self._copia, adjuntos=adjuntos)
         try:
             self._remitente.enviar(correo)
-        except Exception:
+        except Exception as exc:
             # Si falla el envío del correo, no debe tumbar el proceso principal
-            logger.warning("No se pudo enviar la notificación '%s'", asunto)
+            logger.warning("No se pudo enviar la notificación '%s', error %s", asunto, str(exc))

@@ -81,6 +81,13 @@ class Tuberia:
         logger.info("Tiempo total de ejecución: %f segundos", fin - inicio)
         logger.info("Tiempo total de ejecución formateado: %s", tiempo_total)
 
+        if codigo_salida == 0 and self._ctx_app.ctx_ejecucion is not None:
+            self._utilsdb.actualizar_ticket(
+                id_ticket=self._ctx_app.ctx_ejecucion.id_ticket,
+                observaciones="PROCESO RPA FINALIZADO CORRECTAMENTE",
+                estado=1,
+            )
+
         self._notificador.notificar(
             asunto=str(self._config.NOTIFICACION_FIN),
             detalles=(self._config.MENSAJE_NOTIFICACION_FINAL.format(tiempo_total=tiempo_total)),
@@ -89,13 +96,6 @@ class Tuberia:
 
         logger.info("%s | codigo_salida=%d", self._config.root.logs.mensaje_final, codigo_salida)
         logger.info(self._config.root.logs.mensaje_final)
-
-        if codigo_salida == 0 and self._ctx_app.ctx_ejecucion is not None:
-            self._utilsdb.actualizar_ticket(
-                id_ticket=self._ctx_app.ctx_ejecucion.id_ticket,
-                observaciones="PROCESO RPA FINALIZADO CORRECTAMENTE",
-                estado=1,
-            )
         return codigo_salida
 
     def _notificar_error(
