@@ -222,10 +222,8 @@ class InsertarDatosEnColumnas:
 
         reg = json.loads(contexto)  # Diccionario para validación de reglas
         # Solo aplica la regla para la división COMD
-        mask = df["Div."].astype(str).str.strip().eq(division.strip())
-        df.loc[mask, reg["destino"]] = (
-            df.loc[mask, reg["origen"]]
-            .astype(str)
-            .str.strip()
-            .apply(lambda x: reg["categoria"] if x.startswith(reg["prefijo"]) else reg["default"])
+        mask = df["Div."].fillna("").astype(str).str.strip().eq(division.strip())
+        origen = df.loc[mask, reg["origen"]].astype(str).str.strip()
+        df.loc[mask, reg["destino"]] = origen.str.startswith(reg["prefijo"], na=False).map(
+            {True: reg["categoria"], False: reg["default"]}
         )
