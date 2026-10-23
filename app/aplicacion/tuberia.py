@@ -101,7 +101,10 @@ class Tuberia:
     def _notificar_error(
         self, hu: HistoriaUsuario, exc: Exception, screenshot: Path, soporte: bool = False
     ) -> None:
-        adjuntos: list[Path] = [screenshot]  # Se envia el pantallazo para cualquier correo
+        adjuntos: list[Path] = []  # Se envia el pantallazo para cualquier correo
+        if screenshot is not None and screenshot.exists():
+            adjuntos.append(screenshot)
+
         if soporte:
             # Obtener ruta de log para adjuntar al correo de soporte
             ruta_log = obtener_ruta_log()
