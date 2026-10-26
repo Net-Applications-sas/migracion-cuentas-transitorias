@@ -1,5 +1,6 @@
 import logging
 from pathlib import Path
+from typing import Any
 
 from exchangelib import (
     IMPERSONATION,
@@ -21,16 +22,22 @@ from app.libreria.excepciones import ErrorRemitenteEWS
 logger = logging.getLogger(__name__)
 
 
+class CredencialesOAuth2Cliente(OAuth2Credentials):
+    def session_params(self) -> dict[str, Any]:
+        return {"token": self.access_token}
+
+    def refresh(self, session: Any) -> None:
+        self.access_token = None
+
+
 class RemitenteCorreoEWS(RemitenteCorreo):
     def __init__(self, configuracion: ConfigRemitenteCorreo) -> None:
         self._configuracion = configuracion
         self._cuenta = self._construir_cuenta(configuracion)
 
     @staticmethod
-    def _construir_credenciales(
-        configuracion: ConfigRemitenteCorreo,
-    ) -> OAuth2Credentials:
-        return OAuth2Credentials(
+    def _construir_credenciales(configuracion: ConfigRemitenteCorreo) -> CredencialesOAuth2Cliente:
+        return CredencialesOAuth2Cliente(
             client_id=configuracion.id_cliente,
             client_secret=configuracion.secreto,
             tenant_id=configuracion.id_tenant,
