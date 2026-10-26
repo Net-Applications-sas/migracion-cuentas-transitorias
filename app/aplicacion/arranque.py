@@ -1,10 +1,11 @@
 import logging
 from pathlib import Path
 
-from app.aplicacion.contexto import ContextoApp
+from app.aplicacion.funciones import obtener_correos_insumo
 from app.aplicacion.funciones.parametros_config import ConexionBasedatos
 from app.aplicacion.notificaciones.servicio_notificacion import ServicioNotificacion
-from app.dominio.configuracion import Configuracion
+from app.dominio.configuracion import ConfiguracionRoot
+from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.correo import ConfigRemitenteCorreo
 from app.infraestructura.base_datos.servidor_sql import ServidorSQL
 from app.infraestructura.correo.servicio_ews import RemitenteCorreoEWS
@@ -13,43 +14,35 @@ from app.libreria.configuracion_logging import configurar_logging
 logger = logging.getLogger(__name__)
 
 
-def arranque() -> ContextoApp:
-    """Carga configuración, prepara logging y construye las
-    dependencias compartidas por todas las historias de usuario.
-    """
-    configuracion_raiz = Configuracion()  # type: ignore - configuración de entorno desde raíz
+class ArranqueBot:
+    @classmethod
+    def arranque(cls) -> ContextoApp:
+        logger.info("Iniciando arranque del asistente digital")
 
-    raiz_logs = Path(configuracion_raiz.logs.carpeta_raiz)
-    configurar_logging(
-        raiz_logs / "logs_auditoria", raiz_logs / "capturas_pantalla", nivel="DEBUG"
-    )
-    logger.debug("Configuración de entorno cargada")
+        try:
+            config_raiz = ConfiguracionRoot()  # type: ignore - configuración de entorno
+            base_datos = ServidorSQL(config_bd=config_raiz.base_datos)
+            cargador_bd = ConexionBasedatos(config_raiz, base_datos=base_datos)
+            config = cargador_bd.obtener_base_datos_config(config_raiz=config_raiz)
+            raiz_logs = Path(config_raiz.logs.carpeta_raiz)
+            configurar_logging(raiz_logs / "logs_auditoria", raiz_logs / "capturas_pantalla")
+            notificador = cls._configurar_correo(config_raiz, config)
+            contexto = ContextoApp(config, base_datos, notificador)
+        except Exception as exc:
+            logger.exception("Fallo durante el arranque del asistente digital %s", exc)
+            raise Exception("Fallo durante el arranque del asistente digital") from exc
 
-    base_datos = ServidorSQL(config_bd=configuracion_raiz.base_datos)
+        logger.info("Configuración cargada correctamente desde la base de datos")
+        return contexto
 
-    config_ews = ConfigRemitenteCorreo(
-        id_cliente=configuracion_raiz.ews.id_cliente,
-        id_tenant=configuracion_raiz.ews.id_tenant,
-        usuario=configuracion_raiz.ews.usuario,
-        secreto=configuracion_raiz.ews.secreto,
-        servidor=configuracion_raiz.ews.servidor,
-    )
-
-    cargador_bd = ConexionBasedatos(
-        configuracion=configuracion_raiz, base_datos=base_datos
-    )
-    config = cargador_bd.obtener_base_datos_config()
-    logger.info("Configuración cargada correctamente desde la base de datos")
-
-    notificador = ServicioNotificacion(
-        remitente=RemitenteCorreoEWS(configuracion=config_ews),
-        config=config,
-        para=cargador_bd.obtener_correos_notificacion(),
-    )
-
-    return ContextoApp(
-        configuracion_raiz=configuracion_raiz,
-        base_datos=base_datos,
-        notificador=notificador,
-        config=config,
-    )
+    @staticmethod
+    def _configurar_correo(config_raiz: ConfiguracionRoot, config) -> ServicioNotificacion:
+        config_ews = ConfigRemitenteCorreo(
+            id_cliente=config_raiz.ews.id_cliente,
+            id_tenant=config_raiz.ews.id_tenant,
+            usuario=config_raiz.ews.usuario,
+            secreto=config_raiz.ews.secreto,
+            servidor=config_raiz.ews.servidor,
+        )
+        destinatarios = obtener_correos_insumo.obtener_correos_notificacion(config)
+        return ServicioNotificacion(RemitenteCorreoEWS(config_ews), config, destinatarios)

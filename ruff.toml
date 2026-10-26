@@ -1,10 +1,10 @@
 # Same as Black.
-line-length = 88
+line-length = 100
 target-version = "py311"
 
 [lint]
 select = ["E", "W", "F", "UP", "B", "I"]
-ignore = []
+ignore = ["W291"]
 
 [format]
 # Like Black, indent with spaces, rather than tabs.

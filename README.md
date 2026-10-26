@@ -182,6 +182,24 @@ $env:LOG_LEVEL="DEBUG"; uv run python -m app.main
 El bot ejecuta secuencialmente las historias de usuario registradas en `main.py`,
 notificando por correo el inicio, cada error y la finalización del proceso.
 
+### Ejecutar una historia de usuario de forma unitaria
+
+Para ejecutar una historia de usuario individual durante las pruebas locales,
+agrega temporalmente el siguiente bloque al archivo de la historia:
+
+```python
+if __name__ == "__main__":
+    # todo: eliminar al pasar a producción. Solo para pruebas locales
+    from app.aplicacion.arranque import ArranqueBot
+    from app.dominio.entidades.contexto import ContextoEjecucion
+
+    contexto_app = ArranqueBot.arranque()
+    contexto_app.ctx_ejecucion = ContextoEjecucion(
+        [ConsolidarReporteBase.codigo_hu], id_ticket=16
+    )
+    ConsolidarReporteBase(contexto_app).ejecutar()
+```
+
 ---
 
 ## Pruebas

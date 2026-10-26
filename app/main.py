@@ -12,28 +12,31 @@ Este punto de entrada tiene únicamente las siguientes responsabilidades
 
 import sys
 
-from app.aplicacion.arranque import arranque
-from app.aplicacion.historias_usuario.us00_configuracion_entorno import (
-    ConfiguracionEntorno,
+from app.aplicacion.arranque import ArranqueBot
+from app.aplicacion.historias_usuario.us00_desplegar_ambiente import DespliegueAmbienteUS00
+from app.aplicacion.historias_usuario.us01_cargar_insumos_basedatos import CargueInsumosDBUS01
+from app.aplicacion.historias_usuario.us02_generar_reporte_transitoria import (
+    ProgramacionReporteSapUS02,
 )
+from app.aplicacion.historias_usuario.us03_crear_informe_base import GenerarInformeBaseUS03
+from app.aplicacion.historias_usuario.us04_consolidar_reporte_base import ConsolidarReporteBase
 from app.aplicacion.tuberia import Tuberia
-from app.dominio.puertos.historias_usuario.us_base import HistoriaUsuario
+from app.dominio.entidades.contexto import ContextoApp
+from app.dominio.puertos.interfaces.us import HistoriaUsuario
 
 
 def principal() -> int:
-    contexto = arranque()
+    ctx: ContextoApp = ArranqueBot.arranque()
 
     historias_usuario: list[HistoriaUsuario] = [
-        ConfiguracionEntorno(config=contexto.config)
-        # TODO: agregar más historias de usuario
+        DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
+        CargueInsumosDBUS01(config=ctx.configuracion, db=ctx.basedatos),
+        ProgramacionReporteSapUS02(config=ctx.configuracion, contexto_app=ctx),
+        GenerarInformeBaseUS03(contexto_app=ctx),
+        ConsolidarReporteBase(contexto_app=ctx),
     ]
-    tuberia = Tuberia(
-        historias_usuario=historias_usuario,
-        notificador=contexto.notificador,
-        config=contexto.config,
-        config_raiz=contexto.configuracion_raiz,
-    )
-    return tuberia.ejecutar()
+    tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
+    return tuberia.ejecutar()  # Punto de partida para la ejecución | PIPELINE inicial
 
 
 if __name__ == "__main__":

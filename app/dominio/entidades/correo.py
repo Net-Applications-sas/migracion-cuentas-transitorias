@@ -17,3 +17,10 @@ class ConfigRemitenteCorreo:
     usuario: str  # correo con dominio @colsubsidio
     secreto: str
     servidor: str
+
+
+@dataclass(frozen=True, slots=True)
+class TiposDestinatarios:
+    negocio: list[str]
+    soporte: list[str]
+    copia_negocio: list[str]

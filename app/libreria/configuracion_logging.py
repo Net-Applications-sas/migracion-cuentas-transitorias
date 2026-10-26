@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 def configurar_logging(
     auditoria: Path, capturas_pantalla: Path, nivel: TipoLogger = "DEBUG"
 ) -> None:
-    formato = logging.Formatter(
+    formato = FormateadorUnaLinea(
         "%(asctime)s | %(levelname)s | %(name)s: | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
     )
@@ -28,6 +28,7 @@ def configurar_logging(
     LoggerCaptura.nombre_usuario = nombre_usuario.upper()
 
     logging.setLoggerClass(LoggerCaptura)
+    _actualizar_loggers_existentes()
     LoggerCaptura.directorio_capturas = capturas_pantalla
 
     manejador_archivo = ManejadorArchivoDiario(directorio_logs=auditoria)
@@ -38,6 +39,23 @@ def configurar_logging(
     raiz.setLevel(nivel)
     raiz.addHandler(manejador_archivo)
     logger.info("Logging configurado con nivel %s", nivel)
+
+
+def _actualizar_loggers_existentes() -> None:
+    """Aplica la clase configurada a loggers creados antes del arranque."""
+    for logger_existente in logging.Logger.manager.loggerDict.values():
+        if isinstance(logger_existente, logging.Logger) and not isinstance(
+            logger_existente, LoggerCaptura
+        ):
+            logger_existente.__class__ = LoggerCaptura
+
+
+class FormateadorUnaLinea(logging.Formatter):
+    def format(self, record: logging.LogRecord) -> str:
+        mensaje = record.getMessage()
+        record.msg = mensaje.replace("\n", " | ").replace("\r", "")
+        record.args = None
+        return super().format(record)
 
 
 class LoggerCaptura(logging.Logger):
@@ -95,9 +113,7 @@ class ManejadorArchivoDiario(logging.FileHandler):
     nombre_equipo: str | None = None
     nombre_usuario: str | None = None
 
-    def __init__(
-        self, directorio_logs: Path, codificacion: str | None = "utf-8"
-    ) -> None:
+    def __init__(self, directorio_logs: Path, codificacion: str | None = "utf-8") -> None:
         self.directorio_logs = directorio_logs
         self.directorio_logs.mkdir(parents=True, exist_ok=True)
         self._fecha_actual = self._hoy
@@ -129,20 +145,14 @@ class ManejadorArchivoDiario(logging.FileHandler):
         return datetime.now().strftime("%Y%m%d")
 
     def _construir_nombre(self, fecha: str) -> Path:
-        return (
-            self.directorio_logs
-            / f"LOG_{self.nombre_equipo}_{self.nombre_usuario}_{fecha}.log"
-        )
+        return self.directorio_logs / f"LOG_{self.nombre_equipo}_{self.nombre_usuario}_{fecha}.log"
 
 
-# Utilizado para probar la configuración del logger
-if __name__ == "__main__":
-    raiz = Path("C:\\NetApplications\\migracion-rpa-cuentas-transitorias\\logs")
-    audi = raiz / "logs_auditoria"
-    screen = raiz / "capturas_pantalla"
-    logger_raiz = logging.getLogger()
+# Función especial para ser reutilizada en la obtención del archivo de log actual
+def obtener_ruta_log() -> Path | None:
+    raiz = logging.getLogger()
+    for manejador in raiz.handlers:
+        if isinstance(manejador, ManejadorArchivoDiario):
+            return Path(manejador.baseFilename)
 
-    configurar_logging(auditoria=audi, capturas_pantalla=screen)
-    logger_prueba = logging.getLogger("__name__")
-    logger_prueba.info("Prueba de logging_config ejecutada correctamente")
-    img = logger_prueba.error("Error")
+    return None
