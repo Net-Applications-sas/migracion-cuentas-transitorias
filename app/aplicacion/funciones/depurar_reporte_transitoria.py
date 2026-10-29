@@ -20,6 +20,7 @@ class DepurarReporteTransitoria:
             logger.warning("Reporte transitoria no encontralo localmente %s", self._reporte.name)
             raise ErrorReporteTransitoriaNoEncontrado(f"Ruta reporte {self._reporte}")
 
+        self._normalizar_separador(self._reporte)  # Elimina caracteres que pueden parecer columnas
         reporte = self._leer_archivo(self._reporte)
         reporte_limpio = self._eliminar_filas_y_columnas_innecesarias(df=reporte)
         reporte = self._completar_tipos_de_datos(df=reporte_limpio)
@@ -31,6 +32,16 @@ class DepurarReporteTransitoria:
         return ruta  # Objeto tipo Path con la ubicación del archivo depurado
 
     # Sub-metodos necesarios para la limpiexa necesaria del archivo
+    @staticmethod
+    def _normalizar_separador(ruta: Path) -> None:
+        # Normaliza el separador del archivo CSV para evitar problemas de lectura
+        raw = ruta.read_bytes()
+        if not raw.strip():
+            logger.warning("El archivo CSV está vacío | archivo=%s", ruta)
+            raise ValueError(f"El archivo {ruta} está vacío")
+        raw = raw.replace(b'","', b",")
+        ruta.write_bytes(raw)
+
     @staticmethod
     def _completar_tipos_de_datos(df: pd.DataFrame) -> pd.DataFrame:
         # Eliminar la primera fila
@@ -51,6 +62,7 @@ class DepurarReporteTransitoria:
         # Complementar campos vacios de posición
         df = df.dropna(how="all")
         df = df.rename(columns={"Unnamed: 4": "ITEM"})
+        df = df.rename(columns={"Usuario": "usuario_ingreso"})
         df["ITEM"] = df["ITEM"].fillna(df["Pos"])
         df.drop(columns=["Pos"], inplace=True)  # Elimina la columna de posición no necesaria
 
