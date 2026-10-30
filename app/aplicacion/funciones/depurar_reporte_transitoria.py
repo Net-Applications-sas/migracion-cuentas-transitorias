@@ -4,9 +4,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.dominio.configuracion import ConfiguracionApp
-from app.libreria.excepciones import (
-    ErrorReporteTransitoriaNoEncontrado,
-)
+from app.libreria.excepciones import ErrorReporteTransitoriaNoEncontrado
 
 logger = getLogger(__name__)
 
@@ -20,8 +18,9 @@ class DepurarReporteTransitoria:
     def depurar_reporte_transitoria(self) -> Path:
         if not self._reporte.exists():
             logger.warning("Reporte transitoria no encontralo localmente %s", self._reporte.name)
-            ErrorReporteTransitoriaNoEncontrado(f"Ruta reporte {self._reporte}")
+            raise ErrorReporteTransitoriaNoEncontrado(f"Ruta reporte {self._reporte}")
 
+        self._normalizar_separador(self._reporte)  # Elimina caracteres que pueden parecer columnas
         reporte = self._leer_archivo(self._reporte)
         reporte_limpio = self._eliminar_filas_y_columnas_innecesarias(df=reporte)
         reporte = self._completar_tipos_de_datos(df=reporte_limpio)
@@ -34,18 +33,22 @@ class DepurarReporteTransitoria:
 
     # Sub-metodos necesarios para la limpiexa necesaria del archivo
     @staticmethod
+    def _normalizar_separador(ruta: Path) -> None:
+        # Normaliza el separador del archivo CSV para evitar problemas de lectura
+        raw = ruta.read_bytes()
+        if not raw.strip():
+            logger.warning("El archivo CSV está vacío | archivo=%s", ruta)
+            raise ValueError(f"El archivo {ruta} está vacío")
+        raw = raw.replace(b'","', b",")
+        ruta.write_bytes(raw)
+
+    @staticmethod
     def _completar_tipos_de_datos(df: pd.DataFrame) -> pd.DataFrame:
         # Eliminar la primera fila
         valor_total = df["Importe en ML"].iloc[0]
         df = df.drop(index=0).reset_index(drop=True)
         df.loc[0, "TotalImporteEnML"] = valor_total
-
-        # Corregir tipo de dato en columna de posición
-        df["ITEM"] = pd.to_numeric(df["ITEM"], errors="coerce")
-
-        # Corregir espacios internos en columna importe en ML
-        df["Importe en ML"] = df["Importe en ML"].astype(str).str.replace(r"\s", "", regex=True)
-        df["Importe en ML"] = pd.to_numeric(df["Importe en ML"], errors="coerce")
+        df["ITEM"] = pd.to_numeric(df["ITEM"], errors="coerce")  # Corregir tipo de dato en col ITEM
         return df
 
     @staticmethod
@@ -59,10 +62,12 @@ class DepurarReporteTransitoria:
         # Complementar campos vacios de posición
         df = df.dropna(how="all")
         df = df.rename(columns={"Unnamed: 4": "ITEM"})
+        df = df.rename(columns={"Usuario": "usuario_ingreso"})
         df["ITEM"] = df["ITEM"].fillna(df["Pos"])
         df.drop(columns=["Pos"], inplace=True)  # Elimina la columna de posición no necesaria
 
-        df["Importe en ML"] = pd.to_numeric(df["Importe en ML"], errors="coerce")
+        original = df["Importe en ML"].astype(str).str.replace(r"\s", "", regex=True)
+        df["Importe en ML"] = pd.to_numeric(original, errors="coerce")
         return df.sort_values(by=["Importe en ML"], ascending=True).reset_index(drop=True)
 
     def _leer_archivo(self, ruta: Path) -> pd.DataFrame:

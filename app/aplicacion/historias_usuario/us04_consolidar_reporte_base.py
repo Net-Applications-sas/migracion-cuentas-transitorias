@@ -1,5 +1,4 @@
 import json
-import re
 from enum import StrEnum
 from logging import getLogger
 from pathlib import Path
@@ -49,6 +48,8 @@ class ConsolidarReporteBase(HistoriaUsuario):
         df = self._insertar_columnas_adicionales(df, columnas)
         insertar_info = InsertarDatosEnColumnas(self._config, self._db, self._esquema)
         df = insertar_info.ejecutar(df)  # Insertar información en las columnas según configuración
+        df = self._suprimir_columnas(df)  # Suprimir columnas que no se necesita en el informe final
+        df = self._normalizar_tipos_numericos(df)  # Convierte todas la columnas a tipo numérico
 
         for columna in ColFechas:
             if columna not in df.columns:
@@ -57,23 +58,21 @@ class ConsolidarReporteBase(HistoriaUsuario):
 
             df = self._desglozar_columnas(df, columna)
 
-        df = self._suprimir_columnas(df)  # Suprimir columnas que no se necesita en el informe final
-        df.to_excel(
-            self._ruta_informe_final,
-            index=False,
-            sheet_name=self._config.NOMBRE_HOJA_INFORME_FINAL,
-        )
-        logger.info("Informe final guardado en: %s", self._ruta_informe_final)
+        df.to_excel(self._informe, index=False, sheet_name=self._config.NOMBRE_HOJA_INFORME_FINAL)
+        logger.info("Informe final guardado en: %s", self._informe)
         self._utilsdb.actualizar_contexto_hu(
-            self.codigo_hu, self._id_ticket, {"ruta": str(self._ruta_informe_final)}
+            self.codigo_hu, self._id_ticket, {"ruta": str(self._informe)}
         )
 
     def _suprimir_columnas(self, df: pd.DataFrame) -> pd.DataFrame:
         columnas_a_suprimir = self._config.COLUMNAS_A_SUPRIMIR_INFORME
         return df.drop(columns=columnas_a_suprimir, errors="ignore")
 
+    def _normalizar_tipos_numericos(self, df: pd.DataFrame) -> pd.DataFrame:
+        return df.apply(lambda col: pd.to_numeric(col, errors="coerce").fillna(col))
+
     @property
-    def _ruta_informe_final(self) -> Path:
+    def _informe(self) -> Path:
         fecha = self._utilsdb._consultar_fecha_programacion(id_ticket=self._id_ticket)
         nombre = self._config.NOMBRE_INFORME_FINAL.format(fecha=fecha.strftime("%d%m%Y"))
         return Path(self._config.RUTA_OUTPUT) / f"{nombre}.xlsx"
@@ -114,10 +113,14 @@ class ConsolidarReporteBase(HistoriaUsuario):
         return df.copy()
 
     def _desglozar_columnas(self, df: pd.DataFrame, columna: str) -> pd.DataFrame:
-        mapper = {1: "DIA", 2: "MES", 3: "AÑO"}
-        nombre = re.sub("[^a-zA-Z0-9]", "", columna)  # Elimina caracteres especiales
+        mapper = {1: "Dia", 2: "Mes", 3: "Año"}  # Espacio necesasrio, evitar colición de nombres
+        if columna == ColFechas.FECHA_VALOR:  # Dependiendo de la columna que se desgloza
+            mapper = {1: "D", 2: "M", 3: "A"}
+
         df_desglosado = df[columna].str.split(".", expand=True)
-        df_desglosado.columns = [f"{nombre}_{mapper[i + 1]}" for i in range(df_desglosado.shape[1])]
+        df_desglosado.columns = [f"{mapper[i + 1]}" for i in range(df_desglosado.shape[1])]
+        # Se asegura de tener un formato con al menos 2 numeros enteros -> Ej: 01, 02, 03, ..., 10
+        df_desglosado = df_desglosado.apply(lambda serie: serie.str.strip().str.zfill(2))
         posicion = df.columns.get_loc(columna)
         posicion = posicion + 1 if isinstance(posicion, int) else -1
 

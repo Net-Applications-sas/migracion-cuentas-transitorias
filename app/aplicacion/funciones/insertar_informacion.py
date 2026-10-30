@@ -20,6 +20,7 @@ class Columnas(StrEnum):
     DENOMINACION_COMPRAS = "denominacion_compras"
     LOG_COMPRAS = "logistico_compras"
     PUNTO_RECIBO = "punto_recibo"
+    USUARIO_CREACION = "usuario_creacion"
     PROPIAS_TRANSVERSALES = "prop_multi"
     ORGANIZACION_COMPRAS = "org_compras"
     NOMBRE_NEGOCIO = "nombre_negocio"
@@ -111,12 +112,23 @@ class InsertarDatosEnColumnas:
                 clave="unidad_detallada",
                 valor="nombre_negocio",
             ),
+            LookupDB(
+                origen=Columnas.DOC_COMPRAS,
+                destino=Columnas.USUARIO_CREACION,
+                tabla="usuario_creacion",
+                clave="documento_compras",
+                valor="usuario_creacion",
+            ),
         )
 
     def ejecutar(self, df: pd.DataFrame) -> pd.DataFrame:
         for paso in self._pasos:
             logger.info(f"Insertando información del paso: {paso.destino}")
-            valores = df[paso.origen].astype(str).map(self._lookup(paso, df))
+            valores = (
+                df[paso.origen]
+                .map(lambda x: self._normalizar(x) if pd.notna(x) else x)
+                .map(self._lookup(paso, df))
+            )
             mask = df[paso.destino].isna() | df[paso.destino].astype(str).eq("")
             df.loc[mask, paso.destino] = valores.loc[mask]
         return df
@@ -126,14 +138,19 @@ class InsertarDatosEnColumnas:
             case LookupPersonalizado():  # Punto clave para escalar las necesidades del flujo
                 return paso.calcular(df, paso)  # Retorna un diccionario para mapear
             case LookupDB():
-                claves = df[paso.origen].dropna().astype(str).unique().tolist()
+                claves = df[paso.origen].dropna().astype(str).str.strip().unique().tolist()
                 self._poblar_tabla_temporal(claves)
                 return self._consultar_db(paso)
             case LookupHoja():
                 hoja = self._leer_hoja(paso.nombre_hoja)
-                return dict(zip(hoja[paso.clave].astype(str), hoja[paso.valor], strict=True))
+                claves = hoja[paso.clave].astype("string").str.strip().str.casefold()
+                return dict(zip(claves, hoja[paso.valor], strict=True))
             case _:
                 assert_never(paso)  # Para asegurar que todos los casos están cubiertos
+
+    @staticmethod
+    def _normalizar(valor: object) -> str:
+        return str(valor).strip().casefold()
 
     @functools.cache  # noqa: B019
     def _leer_hoja(self, nombre_hoja: str) -> pd.DataFrame:
@@ -146,7 +163,7 @@ class InsertarDatosEnColumnas:
             WHERE {paso.clave} IN (SELECT ta.argumento FROM {self._esquema}.tmp_argumentos ta)
         """
         resultado = self._db.seleccionar(consulta=consulta)
-        return {str(fila[0]): fila[1] for fila in resultado or []}
+        return {self._normalizar(fila[0]): fila[1] for fila in resultado or []}
 
     def _poblar_tabla_temporal(self, claves: list[str]) -> None:
         if not claves:
@@ -204,7 +221,7 @@ class InsertarDatosEnColumnas:
             cebes = df_tmp["CeBe"].astype(str)
 
             existe = cebes.isin(hoja_idx.index)
-            valores = cebes.map(hoja_idx[columna]).where(existe, "VALOR NO ENCONTRADO")
+            valores = cebes.map(hoja_idx[columna]).where(existe, "-")
             if not existe.all():
                 logger.warning(
                     "No se encontraron valores para la columna '%s'. Hoja '%s'. División '%s': %s",
@@ -213,7 +230,8 @@ class InsertarDatosEnColumnas:
                     division,
                     cebes[~existe].tolist(),
                 )
-            resultado.update(zip(df_tmp[paso.clave].astype(str), valores, strict=True))
+            claves = df_tmp[paso.clave].map(self._normalizar)  # Normalizar para relizar el cruce
+            resultado.update(zip(claves, valores, strict=True))
 
         return resultado
 

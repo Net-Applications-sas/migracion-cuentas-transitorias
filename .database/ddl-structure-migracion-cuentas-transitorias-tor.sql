@@ -126,6 +126,11 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.tmp_argumentos(
 	argumento VARCHAR(MAX) NOT NULL
 );
 
+CREATE TABLE RPA_QA.CuentaTransitoriaMig.usuario_creacion(
+	documento_compras VARCHAR(300) PRIMARY KEY,
+	usuario_creacion VARCHAR(300) NOT NULL,
+);
+
 -- CREACIÓN DE PROCEDIMIENTOS ALMACENADOS Y TRIGGERS
 CREATE TRIGGER trg_actualizar_ticket_insumo
 ON RPA_QA.CuentaTransitoriaMig.ticket_insumo

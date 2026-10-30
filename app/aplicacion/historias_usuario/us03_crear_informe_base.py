@@ -20,6 +20,7 @@ from app.aplicacion.funciones.transacciones.tx04_logistico_compras import (
     TransaccionLogisticoCompras,
 )
 from app.aplicacion.funciones.transacciones.tx05_punto_recibo import TransaccionPuntoRecibo
+from app.aplicacion.funciones.transacciones.tx06_usuario_creacion import TransaccionUsuarioCreacion
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.transaccion import ParametrosTransaccion
@@ -153,6 +154,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             TransaccionDenominacionCompras(parametros),
             TransaccionLogisticoCompras(parametros),
             TransaccionPuntoRecibo(parametros),
+            TransaccionUsuarioCreacion(parametros),
         ]
 
         transacciones_gestionadas: list[str] = []
@@ -176,7 +178,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
             logger.warning("El archivo %s está vacío. Tabla %s", archivo, tabla)
             return
 
-        df = df.astype(object).where(pd.notna(df), "VALOR NO ENCONTRADO")
+        df = df.astype(object).where(pd.notna(df), "-")
 
         columnas = list(df.columns)
         filas = list(df.itertuples(index=False, name=None))
