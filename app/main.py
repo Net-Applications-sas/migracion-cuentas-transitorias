@@ -28,13 +28,13 @@ from app.dominio.puertos.interfaces.us import HistoriaUsuario
 def principal() -> int:
     ctx: ContextoApp = ArranqueBot.arranque()
     # Historias de usuario encargadas de generar los diferentes reportes
-    reporteria = [
+    reporteria: list[HistoriaUsuario] = [
         ProgramacionReporteSapUS02(contexto_app=ctx),
         GenerarInformeBaseUS03(contexto_app=ctx),
         ConsolidarReporteBase(contexto_app=ctx),
     ]
     # Historias de usuario encargadas de generar las conciliaciones y reportes finales
-    conciliaciones = []
+    conciliaciones: list[HistoriaUsuario] = []
 
     historias_usuario: list[HistoriaUsuario] = [
         DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
