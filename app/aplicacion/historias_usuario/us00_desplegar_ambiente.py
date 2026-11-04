@@ -1,33 +1,35 @@
 import logging
 import re
 from datetime import datetime, timedelta
-from enum import StrEnum
 from pathlib import Path
 
 import pandas as pd
 from typing_extensions import override
 
 from app.aplicacion.funciones.parametros_config import ConfiguracionApp
-from app.dominio.entidades.contexto import ContextoApp, ContextoEjecucion
+from app.dominio.entidades.contexto import (
+    ContextoApp,
+    ContextoEjecucion,
+    FilaCalendario,
+    ParametrosReporte,
+    TipoReporte,
+)
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
+from app.dominio.services.fechas_reporte import mes_anterior, planificar_dia
 from app.libreria.excepciones import (
+    CalendarioIncompletoError,
     ErrorHojasFaltanteEnArchivoInsumo,
     ErrorInsumoNoEncontrado,
     ErrorRpa,
 )
-
-
-class TipoReporte(StrEnum):
-    INTERNO = "reporte-interno"
-    CIERRE = "reporte-cierre"
-
 
 logger = logging.getLogger(__name__)
 
 
 class DespliegueAmbienteUS00(HistoriaUsuario):
     codigo_hu = "HU00"
+    formato = "%Y-%d-%m %H:%M:%S"
 
     def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos, ctx: ContextoApp) -> None:
         self._config = config
@@ -61,7 +63,63 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         # Creación y validación de los tickets de insumo y la información de las hitorias de usuario
         id_ticket = self._obtener_ticket_insumo()
         hu_activas = self._historias_activas(self._db, self._esquema, self._config, id_ticket)
-        self._contexto_app.ctx_ejecucion = ContextoEjecucion(hu_activas, id_ticket)
+        self._contexto_app.ctx_ejecucion = ContextoEjecucion(
+            hu_activas, id_ticket, self.reporte(archivo_insumo, id_ticket)
+        )
+
+    def reporte(self, insumo: str, id_ticket: int) -> ParametrosReporte:
+        ctx = self._contexto_app.ctx_ejecucion
+        if ctx is not None and ctx.parametros_reporte is not None:
+            return ctx.parametros_reporte
+
+        hoy = datetime.now()
+        mes = mes_anterior(hoy)
+        df = pd.read_excel(
+            insumo,
+            sheet_name=self._config.NOMBRE_HOJA_CALENDARIO,
+            engine="openpyxl",
+            skiprows=1,
+            usecols=self._config.COLS_REPORTES,
+            dtype=str,
+        )
+        fila = df[df["MESES"] == mes].iloc[0]
+        fila_reporte = FilaCalendario(
+            mes=str(fila["MESES"]),
+            fecha_procesar_bot=pd.to_datetime(fila["FECHA PROCESAR BOT"], format=self.formato),
+            informe_extemporaneo=pd.to_datetime(fila["INFORME EXTEMPORANEO"], format=self.formato),
+        )
+
+        try:
+            plan = planificar_dia(hoy=datetime.now(), fila=fila_reporte)
+        except (CalendarioIncompletoError, ValueError) as exc:
+            logger.warning(f"Calendrio incompleto o con invalido: {str(exc)}")
+            self._notificar_reportes(exc)  # Se notifica al usuario sobre error por medio del correo
+            raise
+
+        if plan.tipo == TipoReporte.CIERRE:
+            logger.info("Se ha determinado que el tipo de reporte es CIERRE")
+            self._actualizar_reporte_cierre(id_ticket=id_ticket)
+
+        return plan
+
+    def _notificar_reportes(self, exc: Exception) -> None:
+        self._contexto_app.notificador.notificar(
+            asunto=self._config.NOTIFICACION_ERROR_REPORTE,
+            detalles=f"{self._config.MENSAJE_NOTIFICACION_ERROR_REPORTE} {str(exc)}",
+            estado="error",
+        )
+
+    def _actualizar_reporte_cierre(self, id_ticket: int) -> None:
+        query = f"UPDATE {self._esquema}.control_hu SET tipo_reporte = 'CIERRE' WHERE id_ticket = ?"
+
+        cursor = self._db.conectar()
+        try:
+            cursor.ejecutar(consulta=query, parametros=(id_ticket,))
+            cursor.confirmar()
+        except Exception as exc:
+            msg = "Error actualizando tipo de reporte a CIERRE %s"
+            logger.exception(msg, exc)
+            raise ErrorRpa(msg) from exc
 
     @staticmethod
     def _historias_por_ticket(db: PuertoBaseDatos, esquema: str, id_ticket: int) -> list[str]:

@@ -81,3 +81,7 @@ class ErrorCargueInsumo(ErrorRpa):
 
     def __init__(self, tabla: str, detalle: str = ""):
         super().__init__(f"Error al cargar el insumo en la tabla '{tabla}': {detalle}")
+
+
+class CalendarioIncompletoError(Exception):
+    pass

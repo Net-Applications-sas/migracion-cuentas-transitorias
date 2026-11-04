@@ -13,7 +13,6 @@ from app.aplicacion.funciones.descargar_reporte_sap import (
 from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
 from app.aplicacion.funciones.programar_job_sap import ConfigProgramadorJob, ProgramadorJobSap
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
-from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
 from app.infraestructura.erp.sap_gui import SapInteraccionesAdaptador
@@ -44,12 +43,12 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
     MENSAJE_SIN_JOBS = "Seleccione una entrada válida para la consulta"
     codigo_hu = "HU02"
 
-    def __init__(self, config: ConfiguracionApp, contexto_app: ContextoApp) -> None:
-        self._config = config
-        self._contexto_app = contexto_app
+    def __init__(self, contexto_app: ContextoApp, informe_extemporaneo: bool = False) -> None:
+        self._config = contexto_app.configuracion
+        self._contexto_app, self._informe_extemporaneo = contexto_app, informe_extemporaneo
         self._db = contexto_app.basedatos
-        self._esquema = config.root.base_datos.esquema
-        self._utilsdb = UtilidadesDB(config=config, db=self._db)
+        self._esquema = self._config.root.base_datos.esquema
+        self._utilsdb = UtilidadesDB(config=self._config, db=self._db)
 
     @override
     def ejecutar(self) -> None:
@@ -95,15 +94,19 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         return json.loads(contexto or "{}")
 
     def _programar_reporte(self, _: dict) -> None:
+        if self._contexto_app.ctx_ejecucion is None:
+            raise ErrorRpa("No se ha cargado el contexto de ejecución")
+
+        fecha_reporte = self._contexto_app.ctx_ejecucion.parametros_reporte.fecha_sap
         config = ConfigProgramadorJob(self._config, self._id_ticket, self._db, self.sap_interaccion)
-        programador = ProgramadorJobSap(config)
+        programador = ProgramadorJobSap(config, fecha_reporte)
 
         self._limpiar_historial_jobs(self.sap_interaccion)
         programador.programar_job_sap()
 
     def _descargar_reporte(self, sub_contexto: dict) -> None:
         conf = ConfigDescargarReporte(self._config, self._id_ticket, self._db, self.sap_interaccion)
-        descargar = DescargarReporteTransitoria(conf)
+        descargar = DescargarReporteTransitoria(conf, self._informe_extemporaneo)
         ruta = descargar.descargar_reporte()
 
         if not Path(ruta).exists():
