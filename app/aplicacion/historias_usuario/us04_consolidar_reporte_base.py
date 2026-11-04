@@ -24,8 +24,8 @@ class ColFechas(StrEnum):
 class ConsolidarReporteBase(HistoriaUsuario):
     codigo_hu = "HU04"
 
-    def __init__(self, contexto_app: ContextoApp) -> None:
-        self._contexto_app = contexto_app
+    def __init__(self, contexto_app: ContextoApp, informe_extemporaneo: bool = False) -> None:
+        self._contexto_app, self._informe_extemporaneo = contexto_app, informe_extemporaneo
         self._config = contexto_app.configuracion
         self._db = contexto_app.basedatos
         self._esquema = contexto_app.configuracion.root.base_datos.esquema
@@ -74,7 +74,12 @@ class ConsolidarReporteBase(HistoriaUsuario):
     @property
     def _informe(self) -> Path:
         fecha = self._utilsdb._consultar_fecha_programacion(id_ticket=self._id_ticket)
-        nombre = self._config.NOMBRE_INFORME_FINAL.format(fecha=fecha.strftime("%d%m%Y"))
+
+        nombre_base = self._config.NOMBRE_INFORME_FINAL
+        if self._informe_extemporaneo:
+            nombre_base += "_EXTM"
+
+        nombre = nombre_base + "_{fecha}".format(fecha=fecha.strftime("%d%m%Y"))
         return Path(self._config.RUTA_OUTPUT) / f"{nombre}.xlsx"
 
     @property
