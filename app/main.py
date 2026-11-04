@@ -27,13 +27,20 @@ from app.dominio.puertos.interfaces.us import HistoriaUsuario
 
 def principal() -> int:
     ctx: ContextoApp = ArranqueBot.arranque()
+    # Historias de usuario encargadas de generar los diferentes reportes
+    reporteria = [
+        ProgramacionReporteSapUS02(contexto_app=ctx),
+        GenerarInformeBaseUS03(contexto_app=ctx),
+        ConsolidarReporteBase(contexto_app=ctx),
+    ]
+    # Historias de usuario encargadas de generar las conciliaciones y reportes finales
+    conciliaciones = []
 
     historias_usuario: list[HistoriaUsuario] = [
         DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
         CargueInsumosDBUS01(config=ctx.configuracion, db=ctx.basedatos),
-        ProgramacionReporteSapUS02(config=ctx.configuracion, contexto_app=ctx),
-        GenerarInformeBaseUS03(contexto_app=ctx),
-        ConsolidarReporteBase(contexto_app=ctx),
+        *reporteria,
+        *conciliaciones,
     ]
     tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
     return tuberia.ejecutar()  # Punto de partida para la ejecución | PIPELINE inicial
