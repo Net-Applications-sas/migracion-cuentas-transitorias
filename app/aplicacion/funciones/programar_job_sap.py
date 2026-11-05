@@ -48,12 +48,13 @@ class ProgramadorJobSap:
     FORMATO_HORA_SAP = "%H:%M:%S"
     MENSAJE_JOB_CREADO = "job creada"
 
-    def __init__(self, programador: ConfigProgramadorJob) -> None:
+    def __init__(self, programador: ConfigProgramadorJob, fecha_reporte: datetime) -> None:
         self._config = programador.configuracion
         self._esquema = programador.configuracion.root.base_datos.esquema
         self._id_ticket = programador.id_ticket
         self._db = programador.db
         self._sap = programador.sap
+        self._fecha_reporte = fecha_reporte
 
     # Lógica de actividades principales
     def programar_job_sap(self) -> None:
@@ -124,7 +125,7 @@ class ProgramadorJobSap:
             self._sap.llenar_campo(campo.path, campo.valor)
 
     def _calcular_marca_programacion(self) -> datetime:
-        return datetime.now() + timedelta(minutes=self._config.TIEMPO_PROGRAMACION)
+        return self._fecha_reporte + timedelta(minutes=self._config.TIEMPO_PROGRAMACION)
 
     def _guardar_marca_programacion(self, marca: datetime) -> None:
         query = f"""UPDATE {self._esquema}.ticket_insumo 
