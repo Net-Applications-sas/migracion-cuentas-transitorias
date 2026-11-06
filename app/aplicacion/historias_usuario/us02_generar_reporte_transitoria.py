@@ -1,5 +1,6 @@
 import json
 from collections.abc import Callable
+from datetime import datetime
 from enum import IntEnum
 from logging import getLogger
 from pathlib import Path
@@ -93,13 +94,21 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         contexto = self._utilsdb.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
         return json.loads(contexto or "{}")
 
-    def _programar_reporte(self, _: dict) -> None:
+    @property
+    def fecha_reporte(self) -> datetime:
         if self._contexto_app.ctx_ejecucion is None:
             raise ErrorRpa("No se ha cargado el contexto de ejecución")
 
-        fecha_reporte = self._contexto_app.ctx_ejecucion.parametros_reporte.fecha_sap
+        fecha_reporte = self._contexto_app.ctx_ejecucion.parametros_reporte.fecha
+        if self._contexto_app.ctx_ejecucion.parametros_reporte.generar_extemporaneo:
+            fecha_reporte = self._contexto_app.ctx_ejecucion.parametros_reporte.fecha_extemporaneo
+
+        assert isinstance(fecha_reporte, datetime), "La fecha de reporte debe ser objeto datetime"
+        return fecha_reporte
+
+    def _programar_reporte(self, _: dict) -> None:
         config = ConfigProgramadorJob(self._config, self._id_ticket, self._db, self.sap_interaccion)
-        programador = ProgramadorJobSap(config, fecha_reporte)
+        programador = ProgramadorJobSap(config, self.fecha_reporte)
 
         self._limpiar_historial_jobs(self.sap_interaccion)
         programador.programar_job_sap()
