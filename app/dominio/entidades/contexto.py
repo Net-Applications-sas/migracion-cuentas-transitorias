@@ -22,9 +22,9 @@ class TipoReporte(StrEnum):
 @dataclass(frozen=True)
 class ParametrosReporte:
     tipo: TipoReporte
-    fecha_sap: datetime  # ddMMyyyy -> PA_STIDA del reporte diario
+    fecha: datetime  # ddMMyyyy -> PA_STIDA del reporte diario
     generar_extemporaneo: bool
-    fecha_sap_extemporaneo: datetime | None  # ddMMyyyy -> PA_STIDA del EXTM
+    fecha_extemporaneo: datetime | None  # ddMMyyyy -> PA_STIDA del EXTM
 
 
 @dataclass(frozen=True)
