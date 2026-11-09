@@ -52,7 +52,7 @@ def planificar_dia(hoy: datetime, fila: FilaCalendario | None) -> ParametrosRepo
     extm = en_ventana_extemporaneo(hoy=hoy, g=g, j=j)
     return ParametrosReporte(
         tipo=TipoReporte.CIERRE if cierre else TipoReporte.BASE,
-        fecha_sap=fin_mes if cierre else hoy,
+        fecha=fin_mes if cierre else hoy,
         generar_extemporaneo=extm,
-        fecha_sap_extemporaneo=fin_mes if extm else None,
+        fecha_extemporaneo=fin_mes if extm else None,
     )

@@ -7,6 +7,7 @@ import pandas as pd
 from typing_extensions import override
 
 from app.aplicacion.funciones.parametros_config import ConfiguracionApp
+from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import (
     ContextoApp,
     ContextoEjecucion,
@@ -32,10 +33,9 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
     formato = "%Y-%d-%m %H:%M:%S"
 
     def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos, ctx: ContextoApp) -> None:
-        self._config = config
-        self._db = db
-        self._contexto_app = ctx
-        self._esquema = config.root.base_datos.esquema
+        self._config, self._db = config, db
+        self._contexto_app, self._esquema = ctx, config.root.base_datos.esquema
+        self._utilsdb = UtilidadesDB(config=self._config, db=self._db)
 
     @override
     def ejecutar(self) -> None:
@@ -135,25 +135,6 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             logger.exception(msg, id_ticket, exc)
             raise ErrorRpa(msg) from exc
 
-    @staticmethod
-    def _set_historias_por_ticket(
-        db: PuertoBaseDatos, esquema: str, id_ticket: int, historias: list[str]
-    ) -> None:
-        logger.info("Configurando historias de usuario para el ticket %s", id_ticket)
-        query = f"INSERT INTO {esquema}.control_hu (codigo_hu, id_ticket) VALUES (?, ?)"
-        parametros = [(historia, id_ticket) for historia in historias]
-        cursor = db.conectar()
-
-        try:
-            cursor.ejecutar_muchos(consulta=query, parametros=parametros)
-            cursor.confirmar()
-        except Exception as exc:
-            msg = "Error configurando historias usuario %s %s"
-            logger.exception(msg, id_ticket, exc)
-            raise ErrorRpa(msg) from exc
-        finally:
-            cursor.cerrar()
-
     def _historias_activas(
         self, db: PuertoBaseDatos, esquema: str, config: ConfiguracionApp, id_ticket: int
     ) -> list[str]:
@@ -165,7 +146,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
 
             if not historias_por_ticket and not historias_en_db:
                 historias = config.HISTORIAS_ACTIVAS
-                DespliegueAmbienteUS00._set_historias_por_ticket(db, esquema, id_ticket, historias)
+                self._utilsdb.configurar_hu_por_ticket(id_ticket, historias)
                 return historias
 
             return historias_por_ticket
@@ -200,47 +181,25 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
 
     def _buscar_ticket_activo(self) -> int | None:
         query = f"""
-        SELECT id_ticket FROM {self._esquema}.ticket_insumo WHERE estado = ? 
-        AND DATEDIFF(HOUR, fecha_creacion, GETDATE()) < 20 ORDER BY fecha_creacion DESC
+        SELECT id_ticket
+        FROM {self._esquema}.ticket_insumo
+        WHERE estado = ?
+        AND DATEDIFF(HOUR, fecha_creacion, GETDATE()) < ?
+        AND tipo_reporte <> 'EXTEMPORANEO'
+        ORDER BY fecha_creacion DESC
         """
 
         try:
             logger.info("Buscando ticket de insumo activo")
-            resultado = self._db.seleccionar(consulta=query, parametros=(0,))
+            resultado = self._db.seleccionar(
+                consulta=query, parametros=(0, self._config.HORAS_CONSULTA_TICKET)
+            )
             if resultado and isinstance(resultado[0][0], int):
                 return resultado[0][0]
             return None
         except Exception as exc:
             logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc
-
-    def _crear_nuevo_ticket(self) -> int:
-        import socket
-
-        nombre_maquina: str = socket.gethostname()
-        fecha_actual: datetime = datetime.now()
-
-        query = f"""
-        INSERT INTO {self._esquema}.ticket_insumo (maquina, fecha_reporte)
-        OUTPUT INSERTED.id_ticket VALUES (?, ?)
-        """
-        cursor = self._db.conectar()
-
-        try:
-            logger.info("Creando un nuevo ticket de insumo")
-            cursor.ejecutar(consulta=query, parametros=(nombre_maquina, fecha_actual))
-            id_ticket = cursor.obtener_una()
-            cursor.confirmar()
-
-            if not id_ticket or not isinstance(id_ticket, int):
-                raise ValueError("Error creando nuevo ticket insumo, Id no obtenido correctamente")
-
-            return id_ticket
-        except Exception as exc:
-            logger.exception("Error creando un nuevo ticket de insumo %s", exc)
-            raise ErrorRpa("Error realizando la creación de ticket de insumo %s", str(exc)) from exc
-        finally:
-            cursor.cerrar()
 
     def _obtener_ticket_insumo(self) -> int:
         try:
@@ -249,7 +208,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
                 return ticket
 
             logger.info("No se encontró un ticket de insumo activo, se procede a crear uno nuevo")
-            return self._crear_nuevo_ticket()  # Crear uno nuevo correspondiente a la máquina
+            return self._utilsdb.crear_ticket()  # Crear uno nuevo correspondiente a la máquina
         except Exception as exc:
             logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc

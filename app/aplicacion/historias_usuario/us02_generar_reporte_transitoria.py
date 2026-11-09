@@ -63,7 +63,7 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
             contrasena=self._config.root.sap.contrasena_corporativo,
         )
 
-        contexto = self._cargar_contexto()
+        contexto = self._cargar_contexto()  # todo: reducir el uso de esta función
         sub_actividades: list[tuple[str, Callable[[dict], None]]] = [
             ("programacion", self._programar_reporte),
             ("descarga", self._descargar_reporte),
@@ -94,12 +94,8 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         return json.loads(contexto or "{}")
 
     def _programar_reporte(self, _: dict) -> None:
-        if self._contexto_app.ctx_ejecucion is None:
-            raise ErrorRpa("No se ha cargado el contexto de ejecución")
-
-        fecha_reporte = self._contexto_app.ctx_ejecucion.parametros_reporte.fecha_sap
         config = ConfigProgramadorJob(self._config, self._id_ticket, self._db, self.sap_interaccion)
-        programador = ProgramadorJobSap(config, fecha_reporte)
+        programador = ProgramadorJobSap(config)
 
         self._limpiar_historial_jobs(self.sap_interaccion)
         programador.programar_job_sap()
