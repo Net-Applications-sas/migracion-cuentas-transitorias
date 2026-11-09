@@ -17,6 +17,7 @@ class FilaCalendario:
 class TipoReporte(StrEnum):
     CIERRE = "CIERRE"
     BASE = "BASE"
+    EXTEMPORANEO = "EXTEMPORANEO"
 
 
 @dataclass(frozen=True)
