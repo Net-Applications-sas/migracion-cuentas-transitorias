@@ -63,7 +63,9 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
             contrasena=self._config.root.sap.contrasena_corporativo,
         )
 
-        contexto = self._cargar_contexto()  # todo: reducir el uso de esta función
+        scontexto = self._utilsdb.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
+        contexto = json.loads(scontexto or "{}")
+
         sub_actividades: list[tuple[str, Callable[[dict], None]]] = [
             ("programacion", self._programar_reporte),
             ("descarga", self._descargar_reporte),
@@ -88,10 +90,6 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         reintentar(self._config.CANTIDAD_INTENTOS)(accion)(sub_contexto)
         sub_contexto["estado"] = EstadoInterno.COMPLETADO
         self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto)
-
-    def _cargar_contexto(self) -> dict:
-        contexto = self._utilsdb.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
-        return json.loads(contexto or "{}")
 
     def _programar_reporte(self, _: dict) -> None:
         config = ConfigProgramadorJob(self._config, self._id_ticket, self._db, self.sap_interaccion)
