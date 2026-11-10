@@ -127,4 +127,9 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         except Exception as exc:
             logger.warning("Error limpiando el historial de jobs en sap %s", exc)
         finally:  # Termina la transacción independiente del resultado
-            sap.simular_key(vkey=VKeys.TERMINAR_TRANSACCION)
+            try:
+                sap.simular_key(vkey=VKeys.TERMINAR_TRANSACCION)
+            except Exception as exc:
+                logger.warning(
+                    "No se pudo cerrar la transacción de limpieza de jobs en SAP: %s", exc
+                )
