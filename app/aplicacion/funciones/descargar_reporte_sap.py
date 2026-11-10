@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from enum import IntEnum, StrEnum
 from logging import getLogger
+from pathlib import Path
 
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.configuracion import ConfiguracionApp
@@ -169,6 +170,7 @@ class DescargarReporteTransitoria:
             self._seleccionar_rango_paginas(cantidad_paginas)
             self._iniciar_proceso_descarga()
             ruta_archivo = self._configurar_ruta_y_nombre(fecha_programacion)
+            self._eliminar_archivo_previo(ruta_archivo)
             self._confirmar_descarga()
             return ruta_archivo
         except Exception as exc:
@@ -210,3 +212,12 @@ class DescargarReporteTransitoria:
 
     def _confirmar_descarga(self) -> None:
         self._sap.simular_key(VKey.ENTER)
+
+    def _eliminar_archivo_previo(self, ruta: str) -> None:
+        """Elimina el archivo destino para evitar el diálogo de reemplazo de SAP."""
+        try:
+            Path(ruta).unlink(missing_ok=True)
+        except OSError as exc:
+            msg = f"No se pudo eliminar el archivo previo {ruta}"
+            logger.exception(msg)
+            raise ErrorRpa(f"{msg}: {exc}") from exc
