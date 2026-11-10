@@ -8,7 +8,9 @@ import logging
 import pandas as pd
 from typing_extensions import override
 
+from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.configuracion import ConfiguracionApp
+from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.entidades.insumos import TablaInsumo
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
@@ -20,9 +22,10 @@ logger = logging.getLogger(__name__)
 class CargueInsumosDBUS01(HistoriaUsuario):
     codigo_hu = "HU01"
 
-    def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos):
-        self._config = config
-        self._basedatos = db
+    def __init__(self, ctx: ContextoApp, config: ConfiguracionApp, db: PuertoBaseDatos):
+        self._config, self._basedatos = config, db
+        self._dbutils = UtilidadesDB(config=config, db=db)
+        self._contexto = ctx
 
     @property
     def _mapeo_hoja_a_tabla(self) -> dict[str, str]:
@@ -36,14 +39,22 @@ class CargueInsumosDBUS01(HistoriaUsuario):
 
     @override
     def ejecutar(self) -> None:
-        self._actualizar_insumos_basedatos()
+        """Realiza cargue de insumos hacía la base de datos, se asegura que todo este actualizado"""
+        mapper = self._mapeo_hoja_a_tabla
+        self._actualizar_insumos_basedatos(mapper)
 
-    def _actualizar_insumos_basedatos(self) -> None:
+        if self._contexto.ctx_ejecucion is None:
+            raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
+
+        id_ticket = self._contexto.ctx_ejecucion.id_ticket
+        self._dbutils.actualizar_contexto_hu(self.codigo_hu, id_ticket, {"mapeados": len(mapper)})
+
+    def _actualizar_insumos_basedatos(self, mapeo: dict[str, str]) -> None:
         ruta = f"{self._config.RUTA_INPUT}\\{self._config.NOMBRE_INSUMO}.xlsx"
         esquema = self._config.root.base_datos.esquema
 
         # Iterar todas las hojas permitidas para realizar el mapeo de información
-        for hoja in self._mapeo_hoja_a_tabla:
+        for hoja in mapeo:
             nombre_tabla = self._mapeo_hoja_a_tabla.get(hoja)
             if nombre_tabla is None:
                 logger.warning("Hoja %s no contiene mapeo a la db, se omite", hoja)

@@ -33,7 +33,7 @@ def principal() -> int:
 
     historias_usuario: list[HistoriaUsuario] = [
         DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
-        CargueInsumosDBUS01(config=ctx.configuracion, db=ctx.basedatos),
+        CargueInsumosDBUS01(ctx=ctx, config=ctx.configuracion, db=ctx.basedatos),
         *crear_reporteria(ctx=ctx),
         *conciliaciones,
         ReporteExtemporaneoUS05(
