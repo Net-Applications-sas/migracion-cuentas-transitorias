@@ -9,6 +9,7 @@ import pandas as pd
 from app.dominio.configuracion import ConfiguracionApp
 from app.dominio.entidades.creacion_archivo_base import LookupDB, LookupHoja, LookupPersonalizado
 from app.dominio.puertos.base_datos import CursorBaseDatos, PuertoBaseDatos
+from app.libreria.excepciones import ErrorFlujoTrabajo
 
 logger = getLogger(__name__)
 
@@ -215,7 +216,13 @@ class InsertarDatosEnColumnas:
                         self._regla_comd(division, df, columna)
                         continue
                     case _:
-                        assert_never(columna)
+                        # Una división sin columna asociada en la hoja es un error
+                        # de configuración del insumo, no un caso imposible de tipos.
+                        raise ErrorFlujoTrabajo(
+                            f"La división '{division}' no tiene la columna '{columna}' en la "
+                            f"hoja '{paso.nombre_hoja}'. Revise la hoja de reglas "
+                            f"'busqueda-negocios' del insumo."
+                        )
 
             df_tmp = df[df["Div."] == division].drop_duplicates(subset=["CeBe"], keep="first")
             cebes = df_tmp["CeBe"].astype(str)
