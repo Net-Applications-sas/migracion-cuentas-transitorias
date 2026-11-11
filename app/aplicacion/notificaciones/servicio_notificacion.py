@@ -32,7 +32,9 @@ class ServicioNotificacion:
         adjuntos: list[str] | None = None,
         soporte: bool = False,
     ) -> None:
-        self._para = self._soporte if soporte else self._para
+        # Se calcula localmente sin mutar el estado del servicio, para que la
+        # selección de destinatarios no altere las notificaciones posteriores.
+        destinatarios = self._soporte if soporte else self._para
         logger.info("Enviando notificación | asunto=%s | estado=%s", asunto, estado)
 
         self._enviar(
@@ -41,10 +43,17 @@ class ServicioNotificacion:
                 asunto, detalles, estado, self._config.NOMBRE_PROCESO, self._config.NICKNAME_PROCESO
             ),
             adjuntos=adjuntos,
+            destinatarios=destinatarios,
         )
 
-    def _enviar(self, asunto: str, cuerpo: str, adjuntos: list[str] | None = None) -> None:
-        correo = Correo(asunto, cuerpo, self._para or [], cc=self._copia, adjuntos=adjuntos)
+    def _enviar(
+        self,
+        asunto: str,
+        cuerpo: str,
+        adjuntos: list[str] | None = None,
+        destinatarios: list[str] | None = None,
+    ) -> None:
+        correo = Correo(asunto, cuerpo, destinatarios or [], cc=self._copia, adjuntos=adjuntos)
         try:
             self._remitente.enviar(correo)
         except Exception as exc:
