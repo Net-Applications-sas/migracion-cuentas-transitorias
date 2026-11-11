@@ -73,5 +73,6 @@ class ReporteExtemporaneoUS05(HistoriaUsuario):
         ticket_extemporaneo = self._utilsdb.crear_ticket(TipoReporte.EXTEMPORANEO, fecha=fecha)
         logger.info("Ticket de reporte extemporáneo creado| id_ticket=%s", ticket_extemporaneo)
         # Incluir las historias de usuario activas en el nuevo ticket de reporte extemporáneo
-        self._utilsdb.configurar_hu_por_ticket(ticket_extemporaneo, self._config.HISTORIAS_ACTIVAS)
+        historias = list(set(hu for hu in self._config.HISTORIAS_ACTIVAS if hu != self.codigo_hu))
+        self._utilsdb.configurar_hu_por_ticket(ticket_extemporaneo, historias)
         return ticket_extemporaneo
