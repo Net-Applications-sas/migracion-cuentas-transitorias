@@ -51,8 +51,8 @@ class UtilidadesDB:
         SELECT CASE 
         WHEN EXISTS(
             SELECT 1
-            FROM RPA_QA.CuentaTransitoriaMig.ticket_insumo ti
-            INNER JOIN RPA_QA.CuentaTransitoriaMig.control_hu ch 
+            FROM {self._esquema}.ticket_insumo ti
+            INNER JOIN {self._esquema}.control_hu ch 
             ON
             ti.id_ticket = ch.id_ticket
             WHERE ti.id_ticket = {id_ticket}

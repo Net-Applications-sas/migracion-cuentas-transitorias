@@ -42,7 +42,7 @@ class ConexionBasedatos:
         rows = self._base_datos.seleccionar(consulta=consulta)
 
         if not rows:
-            logger.exception("No se encontraron parámetros de configuración en la db")
+            logger.warning("No se encontraron parámetros de configuración en la db")
             raise ValueError("No se encontraron parámetros de configuración en la db.")
 
         config_bruto: dict[str, str | ConfiguracionRoot] = {}

@@ -132,6 +132,8 @@ class DescargarReporteTransitoria:
                 logger.warning("El reporte de la fila %s fue cancelado", fila)
                 raise ErrorReporteTransitoriaCancelado(f"Reporte en fila {fila} cancelado")
 
+        raise ErrorReporteTransitoriaCancelado("Se han agotado los intentos de espera para reporte")
+
     def _obtener_estado_reporte(self, fila: int) -> str:
         return self._sap.obtener_campo(SelectoresSap.ESTADO_REPORTE.format(fila=fila))
 
@@ -216,8 +218,10 @@ class DescargarReporteTransitoria:
     def _eliminar_archivo_previo(self, ruta: str) -> None:
         """Elimina el archivo destino para evitar el diálogo de reemplazo de SAP."""
         try:
-            Path(ruta).unlink(missing_ok=True)
-        except OSError as exc:
+            if Path(ruta).exists():
+                logger.info("Eliminando archivo previo %s", ruta)
+                Path(ruta).unlink(missing_ok=True)
+        except Exception as exc:
             msg = f"No se pudo eliminar el archivo previo {ruta}"
             logger.exception(msg)
             raise ErrorRpa(f"{msg}: {exc}") from exc
