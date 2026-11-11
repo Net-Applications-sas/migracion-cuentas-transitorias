@@ -62,16 +62,15 @@ class Tuberia:
                 logger.debug("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
                 error_image = logger.error("Fallo en HU | codigo=%s | error=%s", hu.codigo_hu, exc)
                 logger.debug("Ruta del pantallazo de error: %s", error_image)
-                assert isinstance(error_image, Path), "Se esperaba que error_image fuera tipo Path"
 
                 # Notificar a ambos usuarios (soporte y negocio)
                 self._notificar_error(hu, exc, screenshot=error_image)
                 self._notificar_error(hu, exc, screenshot=error_image, soporte=True)
-                assert self._ctx_app.ctx_ejecucion is not None, "ctx_ejecucion no puede ser None"
 
-                self._utilsdb.actualizar_ticket(
-                    self._ctx_app.ctx_ejecucion.id_ticket, f"ERROR EN {hu.codigo_hu}"
-                )
+                ctx = self._ctx_app.ctx_ejecucion
+                assert ctx is not None, "ctx_ejecucion no puede ser None"
+
+                self._utilsdb.actualizar_ticket(ctx.id_ticket, f"ERROR EN {hu.codigo_hu}")
                 codigo_salida = 1
                 break
 
@@ -99,7 +98,7 @@ class Tuberia:
         return codigo_salida
 
     def _notificar_error(
-        self, hu: HistoriaUsuario, exc: Exception, screenshot: Path, soporte: bool = False
+        self, hu: HistoriaUsuario, exc: Exception, screenshot: Path | None, soporte: bool = False
     ) -> None:
         adjuntos: list[Path] = []  # Se envia el pantallazo para cualquier correo
         if screenshot is not None and screenshot.exists():
