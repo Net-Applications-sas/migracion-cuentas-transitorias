@@ -87,10 +87,13 @@ class Tuberia:
                 estado=1,
             )
 
+        # El correo de fin debe reflejar el resultado real: un fallo en una HU
+        # no puede reportarse con estado "completado" al negocio.
+        estado_final = "completado" if codigo_salida == 0 else "error"
         self._notificador.notificar(
             asunto=str(self._config.NOTIFICACION_FIN),
             detalles=(self._config.MENSAJE_NOTIFICACION_FINAL.format(tiempo_total=tiempo_total)),
-            estado="completado",
+            estado=estado_final,
         )
 
         logger.info("%s | codigo_salida=%d", self._config.root.logs.mensaje_final, codigo_salida)
