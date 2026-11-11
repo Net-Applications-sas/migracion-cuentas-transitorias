@@ -33,8 +33,13 @@ class _CursorAdaptador:
         self._cursor.rollback()
 
     def obtener_una(self) -> tuple | None:
-        row = self._cursor.fetchone()[0]
-        return row if row is not None else None
+        # fetchone() puede retornar None cuando la consulta no produce filas:
+        # en ese caso se retorna None y no un TypeError.
+        fila = self._cursor.fetchone()
+        if fila is None:
+            return None
+
+        return fila[0]
 
 
 class ServidorSQL(PuertoBaseDatos):
