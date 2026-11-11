@@ -63,8 +63,13 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         # Creación y validación de los tickets de insumo y la información de las hitorias de usuario
         id_ticket = self._obtener_ticket_insumo()
         hu_activas = self._historias_activas(self._db, self._esquema, self._config, id_ticket)
+        parametros_reporte = self.reporte(archivo_insumo, id_ticket)
+
+        # La fecha del calendario (PA_STIDA) debe vivir en el ticket, no la fecha de creación
+        self._utilsdb.actualizar_fecha_reporte(id_ticket, parametros_reporte.fecha)
+
         self._contexto_app.ctx_ejecucion = ContextoEjecucion(
-            hu_activas, id_ticket, self.reporte(archivo_insumo, id_ticket)
+            hu_activas, id_ticket, parametros_reporte
         )
 
     def reporte(self, insumo: str, id_ticket: int) -> ParametrosReporte:

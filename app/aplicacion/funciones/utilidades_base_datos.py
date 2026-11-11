@@ -46,6 +46,24 @@ class UtilidadesDB:
         finally:
             cursor.cerrar()
 
+    def actualizar_fecha_reporte(self, id_ticket: int, fecha_reporte: datetime) -> None:
+        """Persiste la fecha del reporte (PA_STIDA) calculada por el calendario,
+        para que la programación del job en SAP use la fecha correcta y no la de
+        creación del ticket."""
+        logger.info("Actualizando fecha de reporte del ticket %d", id_ticket)
+        query = f"UPDATE {self._esquema}.ticket_insumo SET fecha_reporte = ? WHERE id_ticket = ?"
+
+        cursor = self._db.conectar()
+        try:
+            cursor.ejecutar(query, (fecha_reporte, id_ticket))
+            cursor.confirmar()
+        except Exception as exc:
+            msg = f"Error actualizando la fecha de reporte del ticket {id_ticket}: {exc}"
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
+
     def _validar_historias(self, id_ticket: int) -> int:
         query = f"""
         SELECT CASE 
