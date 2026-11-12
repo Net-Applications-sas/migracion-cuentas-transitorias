@@ -125,6 +125,8 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             msg = "Error actualizando tipo de reporte a CIERRE %s"
             logger.exception(msg, exc)
             raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
 
     @staticmethod
     def _historias_por_ticket(db: PuertoBaseDatos, esquema: str, id_ticket: int) -> list[str]:
