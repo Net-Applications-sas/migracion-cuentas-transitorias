@@ -52,7 +52,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             carpeta_temporal = Path(self._config.FOLDER_LOCAL) / self._config.RUTA_TEMPORALES
 
             self._depurar_logs(carpeta_logs, dias_permanencia)
-            self._depurar_elementos_temporales(carpeta_temporal, dias_permanencia)
+            self._depurar_elementos_temporales(carpeta_temporal, dias_permanencia - 1)
 
         # todo: incluir validación de existencia de archivo de configuraciones
         # todo: si no existe tomarlo de un repositorio que contenga la versión más reciente insumo
