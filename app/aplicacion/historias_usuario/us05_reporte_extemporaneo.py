@@ -50,6 +50,8 @@ class ReporteExtemporaneoUS05(HistoriaUsuario):
             for hu in self._hus_reporte:
                 logger.info("Ejecutando HU para reporte extemporáneo | codigo=%s", hu.codigo_hu)
                 hu.ejecutar()
+                self._utilsdb.completar_historia_usuario(hu.codigo_hu, ticket_extemporaneo)
+                logger.info("HU completada para reporte extemporáneo | codigo=%s", hu.codigo_hu)
         except Exception as exc:
             msg = f"Error ejecutando HU para reporte extemp | ticket={ctx.id_ticket} | error={exc}"
             logger.exception(msg)
@@ -73,6 +75,7 @@ class ReporteExtemporaneoUS05(HistoriaUsuario):
         ticket_extemporaneo = self._utilsdb.crear_ticket(TipoReporte.EXTEMPORANEO, fecha=fecha)
         logger.info("Ticket de reporte extemporáneo creado| id_ticket=%s", ticket_extemporaneo)
         # Incluir las historias de usuario activas en el nuevo ticket de reporte extemporáneo
-        historias = list(set(hu for hu in self._config.HISTORIAS_ACTIVAS if hu != self.codigo_hu))
+        # Obtiene unicamente el código de las hu necesarias para genear el reporte extemporáneo
+        historias = [hu.codigo_hu for hu in self._hus_reporte]
         self._utilsdb.configurar_hu_por_ticket(ticket_extemporaneo, historias)
         return ticket_extemporaneo
