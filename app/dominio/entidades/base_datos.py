@@ -10,6 +10,10 @@ class ModeloBaseDatos(BaseModel):
     contrasena: str
     base_datos: str
     esquema: str
+    # Variable env: DATABASE__SERVIDOR_CONFIAR_CERTIFICADO.
+    # En True (comportamiento actual) desactiva la validación TLS del certificado;
+    # en producción debería migrar a False cuando el entorno cuente con certificados válidos.
+    servidor_confiar_certificado: bool = True
 
 
 @dataclass(frozen=True, slots=True)
