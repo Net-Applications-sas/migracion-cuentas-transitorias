@@ -88,6 +88,7 @@ class ConfiguracionApp(BaseModel):
     NOTIFICACION_ERROR_REPORTE: str
     MENSAJE_NOTIFICACION_ERROR_REPORTE: str
     HORAS_CONSULTA_TICKET: int
+    NOMBRES_COLUMNAS_NORMALIZADOS: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
