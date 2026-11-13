@@ -17,7 +17,7 @@ uv add <paquete>                    # agregar dependencia producción
 uv add --dev <paquete>              # agregar dependencia dev
 ```
 
-Comandos Makefile (requiere GitBash en Windows):
+Comandos Makefile (requieren GitBash en Windows):
 
 ```bash
 make help           # mostrar comandos disponibles
@@ -38,224 +38,338 @@ make git-graph      # mostrar git log con gráfico
 ├──────────────────────────────────────────────────────┤
 │  app/aplicacion/  (orquestación)                     │
 │  ├── arranque.py        → contenedor DI              │
-│  ├── contexto.py        → ContextoApp dataclass       │
-│  ├── tuberia.py         → orquestador de historias    │
+│  ├── tuberia.py         → orquestador de historias   │
 │  ├── funciones/         → helpers                    │
-│  │   └── parametros_config.py → ConexionBasedatos    │
+│  │   ├── parametros_config.py → ConexionBasedatos    │
+│  │   ├── utilidades_base_datos.py → UtilidadesDB     │
+│  │   ├── obtener_correos_insumo.py                   │
+│  │   ├── login_sap.py / obtener_sesion_sap.py        │
+│  │   ├── programar_job_sap.py                        │
+│  │   ├── descargar_reporte_sap.py                    │
+│  │   ├── depurar_reporte_transitoria.py              │
+│  │   ├── insertar_informacion.py                     │
+│  │   └── transacciones/ → TransaccionSE16 (tx00-tx06)│
 │  ├── notificaciones/    → servicio de correo         │
 │  │   ├── mensajes.py    → renderizador Jinja2        │
 │  │   ├── plantilla.html → plantilla HTML email       │
 │  │   └── servicio_notificacion.py                    │
-│  └── historias_usuario/ → historias concretas        │
-│      └── us00_configuracion_entorno.py               │
+│  └── historias_usuario/ → US00 - US05                │
 ├──────────────────────────────────────────────────────┤
-│  app/dominio/  (lógica pura, cero I/O)               │
-│  ├── configuracion.py   → Configuracion +            │
-│  │                        ConfiguracionApp (pydantic) │
+│  app/dominio/  (lógica pura, interfaces)             │
+│  ├── configuracion.py   → ConfiguracionRoot (.env)   │
+│  │                        + ConfiguracionApp (BD)    │
 │  ├── entidades/         → modelos del dominio        │
 │  │   ├── base_datos.py  → ModeloBaseDatos            │
-│  │   └── correo.py      → Correo + ConfigRemitente   │
-│  └── puertos/           → interfaces ABC             │
+│  │   ├── correo.py      → Correo + ConfigRemitente   │
+│  │   ├── sap.py         → CredencialesSap, SesionSap │
+│  │   ├── contexto.py    → ContextoApp, ContextoEjecucion, FilaCalendario, ParametrosReporte, TipoReporte │
+│  │   ├── insumos.py     → TablaInsumo (pandas)       │
+│  │   ├── transaccion.py → ParametrosTransaccion      │
+│  │   └── creacion_archivo_base.py → Lookup*          │
+│  ├── services/                                          │
+│  │   └── fechas_reporte.py → calendario de cierre     │
+│  └── puertos/           → interfaces ABC/Protocol    │
 │      ├── base_datos.py  → PuertoBaseDatos + Cursor   │
 │      ├── correo.py      → RemitenteCorreo            │
-│      └── historias_usuario/                          │
-│          └── us_base.py → HistoriaUsuario            │
+│      ├── sap.py         → SapConectorPuerto +        │
+│      │                    SapInteraccionesPuerto     │
+│      └── interfaces/                                 │
+│          ├── us.py            → HistoriaUsuario      │
+│          └── transaccion.py   → Transaccion          │
 ├──────────────────────────────────────────────────────┤
 │  app/infraestructura/  (implementaciones I/O)        │
-│  ├── base_datos/                                      │
+│  ├── base_datos/                                     │
 │  │   └── servidor_sql.py → PuertoBaseDatos (pyodbc)  │
-│  ├── correo/                                          │
+│  ├── correo/                                         │
 │  │   └── servicio_ews.py → RemitenteCorreo (EWS)     │
-│  └── sap/ (pendiente)                                 │
+│  └── erp/                                            │
+│      ├── sap_sesion.py   → SapConectorPuerto (login) │
+│      └── sap_gui.py      → SapInteraccionesPuerto    │
 ├──────────────────────────────────────────────────────┤
 │  app/libreria/  (cross-cutting)                      │
 │  ├── excepciones.py        → jerarquía ErrorRpa      │
 │  ├── configuracion_logging.py → LoggerCaptura        │
-│  └── reintentos.py          → decorador @reintentar  │
+│  ├── reintentos.py         → decorador @reintentar   │
+│  └── utils.py              → CSV, procesos, fechas   │
 └──────────────────────────────────────────────────────┘
 ```
 
 ### Responsabilidades por capa
 
-- **`app/dominio/`** — Lógica de negocio pura e interfaces (entidades, puertos). Sin I/O. Sin imports de infraestructura.
-- **`app/aplicacion/`** — Orquestación. `arranque.py` construye el grafo de dependencias (DI). `tuberia.py` ejecuta historias de usuario secuencialmente. `ConexionBasedatos` carga configuración desde BD y construye un `ConfiguracionApp` validado.
-- **`app/infraestructura/`** — Implementaciones de I/O. `ServidorSQL` implementa `PuertoBaseDatos` usando `_CursorAdaptador` (wrappea pyodbc). `RemitenteCorreoEWS` implementa `RemitenteCorreo` via exchangelib. Adaptador SAP pendiente.
-- **`app/libreria/`** — Concerns transversales. Logger con captura automática de pantalla en error. Decorador `@reintentar` para operaciones inestables. Jerarquía de excepciones tipadas.
+- **`app/dominio/`** — Lógica de negocio pura e interfaces (entidades, puertos,
+  servicios de fechas). Sin imports de infraestructura.
+- **`app/aplicacion/`** — Orquestación. `arranque.py` construye el grafo de
+  dependencias (DI) y carga la configuración (`.env` + BD). `tuberia.py`
+  ejecuta las historias secuencialmente con reanudación y notificaciones.
+  `UtilidadesDB` centraliza el acceso a `ticket_insumo` y `control_hu`.
+- **`app/infraestructura/`** — Implementaciones de I/O. `ServidorSQL`
+  implementa `PuertoBaseDatos` con una única conexión reutilizada (abierta
+  perezosamente, reabierta si el servidor la cerró, cerrada en `main.py`
+  vía `finally`). `RemitenteCorreoEWS` implementa `RemitenteCorreo` via
+  exchangelib + OAuth2. Los adaptadores SAP usan `win32com` (COM).
+- **`app/libreria/`** — Concerns transversales: logger con captura de pantalla
+  en error, decorador `@reintentar`, jerarquía de excepciones y utilidades de
+  normalización de CSV/procesos/fechas.
 
 ## Detalles clave
 
-- **Gestor de paquetes**: `uv` (no pip). Agregar con `uv add`, dev con `uv add --dev`. Lockfile: `uv.lock`.
-- **Linter/Formatter**: `ruff` configurado en `ruff.toml` — line-length 88, target py311, selects E/W/F/UP/B/I, double quotes.
+- **Gestor de paquetes**: `uv` (no pip). Agregar con `uv add`, dev con
+  `uv add --dev`. Lockfile: `uv.lock`.
+- **Linter/Formatter**: `ruff` configurado en `ruff.toml` — line-length **100**,
+  target py311, selects E/W/F/UP/B/I, ignore W291, double quotes.
 - **Python**: `>=3.11` (`.python-version` + `pyproject.toml`).
-- **Framework de pruebas**: `pytest>=8.0.0` (agregado como dev dependency).
+- **Framework de pruebas**: `pytest>=8.0.0` (dev dependency). La suite se
+  reconstruye; actualmente no hay tests activos.
 
 ### Configuración desde archivo `.env`
 
-`.env` cargado en runtime via `pydantic-settings` clase `Configuracion`. Delimitador `__` para modelos anidados:
+`.env` cargado en runtime via `pydantic-settings` (clase `ConfiguracionRoot`).
+Delimitador `__` para modelos anidados:
 
-| Variable env | Mapping | Tipo |
+| Variable env | Campo | Modelo |
 |---|---|---|
-| `DATABASE__IP` | `configuracion_raiz.base_datos.ip` | `ModeloBaseDatos` |
-| `DATABASE__USUARIO` | `configuracion_raiz.base_datos.usuario` | |
-| `DATABASE__CONTRASENA` | `configuracion_raiz.base_datos.contrasena` | |
-| `DATABASE__BASE_DATO` | `configuracion_raiz.base_datos.base_datos` | |
-| `DATABASE__ESQUEMA` | `configuracion_raiz.base_datos.esquema` | |
-| `LOGS__CARPETA_RAIZ` | `configuracion_raiz.logs.carpeta_raiz` | `ConfigLogging` |
-| `LOGS__MENSAJE_INICIO` | `configuracion_raiz.logs.mensaje_inicio` | |
-| `LOGS__MENSAJE_FINAL` | `configuracion_raiz.logs.mensaje_final` | |
-| `EWS__ID_CLIENTE` | `configuracion_raiz.ews.id_cliente` | `ConfigRemitenteCorreo` |
-| `EWS__ID_TENANT` | `configuracion_raiz.ews.id_tenant` | |
-| `EWS__USUARIO` | `configuracion_raiz.ews.usuario` | |
-| `EWS__SECRETO` | `configuracion_raiz.ews.secreto` | |
-| `EWS__SERVIDOR` | `configuracion_raiz.ews.servidor` | |
+| `BASE_DATOS__IP` | `base_datos.ip` | `ModeloBaseDatos` |
+| `BASE_DATOS__USUARIO` | `base_datos.usuario` | |
+| `BASE_DATOS__CONTRASENA` | `base_datos.contrasena` | |
+| `BASE_DATOS__BASE_DATO` | `base_datos.base_datos` | |
+| `BASE_DATOS__ESQUEMA` | `base_datos.esquema` | |
+| `BASE_DATOS__SERVIDOR_CONFIAR_CERTIFICADO` | `base_datos.servidor_confiar_certificado` | bool, default `True` |
+| `LOGS__CARPETA_RAIZ` | `logs.carpeta_raiz` | `ConfigLogging` |
+| `LOGS__MENSAJE_INICIO` | `logs.mensaje_inicio` | |
+| `LOGS__MENSAJE_FINAL` | `logs.mensaje_final` | |
+| `EWS__ID_CLIENTE` | `ews.id_cliente` | `ConfigRemitenteCorreo` |
+| `EWS__ID_TENANT` | `ews.id_tenant` | |
+| `EWS__USUARIO` | `ews.usuario` | |
+| `EWS__SECRETO` | `ews.secreto` | |
+| `EWS__SERVIDOR` | `ews.servidor` | |
+| `SAP__CONEXION_CORPORATIVO` | `sap.conexion_corporativo` | `ConfigCredencialesSap` |
+| `SAP__CONEXION_SALUD` | `sap.conexion_salud` | |
+| `SAP__CLIENTE` | `sap.cliente` | |
+| `SAP__USUARIO` | `sap.usuario` | |
+| `SAP__CONTRASENA_CORPORATIVO` | `sap.contrasena_corporativo` | |
+| `SAP__CONTRASENA_SALUD` | `sap.contrasena_salud` | |
 
 ### Configuración desde base de datos (tabla `parametros`)
 
-Los parámetros operativos del bot se almacenan en la tabla `parametros` y se cargan
-al iniciar mediante `ConexionBasedatos.obtener_base_datos_config()`. El resultado
-es una instancia de `ConfiguracionApp` (pydantic `BaseModel`) que **valida y
-convierte tipos automáticamente**:
+Los parámetros operativos del bot se almacenan en la tabla `parametros` y se
+cargan al iniciar mediante `ConexionBasedatos.obtener_base_datos_config()`.
+El resultado es una instancia de `ConfiguracionApp` (pydantic `BaseModel`)
+que **valida y convierte tipos automáticamente**. El nombre del campo debe
+coincidir **exactamente** con la columna `nombre` de la tabla.
 
-| Campo `ConfiguracionApp` | Tipo Python | Descripción |
-|---|---|---|
-| `CANTIDAD_INTENTOS` | `int` | Reintentos para operaciones |
-| `DELAY_ALTO` | `int` | Espera alta (segundos) |
-| `DELAY_BAJO` | `int` | Espera baja (segundos) |
-| `DELAY_MEDIO` | `int` | Espera media (segundos) |
-| `DEPURAR_LOGS` | `bool` | Activar logs de depuración |
-| `FOLDER_LOCAL` | `str` | Carpeta raíz local |
-| `LOGS_AUDITORIA` | `str` | Subcarpeta para logs de auditoría |
-| `NOTIFICACION_ERROR` | `str` | Asunto correo de error |
-| `NOTIFICACION_FIN` | `str` | Asunto correo de finalización |
-| `NOTIFICACION_INICIO` | `str` | Asunto correo de inicio |
-| `NICKNAME_PROCESO` | `str` | Apodo del bot (visible en correos) |
-| `NIVEL_LOG` | `str` | Nivel de logging |
-| `NOMBRE_PROCESO` | `str` | Nombre formal del proceso |
-| `RUTA_TEMPORALES` | `str` | Subcarpeta para archivos temporales |
-| `SCREENSHOTS` | `str` | Subcarpeta para capturas de pantalla |
-| `TIEMPO_DIAS_DEPURAR_LOG` | `int` | Días de retención de logs |
-| `TABLAS_BASEDATOS` | `list[str]` | Tablas a procesar (separadas por `\|`) |
+Grupos de parámetros declarados en `ConfiguracionApp`:
+
+- **General**: `CANTIDAD_INTENTOS`, `DELAY_ALTO/MEDIO/BAJO` (int),
+  `DEPURAR_LOGS` (bool), `TIEMPO_DIAS_DEPURAR_LOG`, `NIVEL_LOG`,
+  `HORAS_CONSULTA_TICKET`, `NOMBRE_PROCESO`, `NICKNAME_PROCESO`.
+- **Rutas**: `FOLDER_LOCAL`, `RUTA_INPUT`, `RUTA_OUTPUT`, `RUTA_TEMPORALES`,
+  `LOGS_AUDITORIA`, `SCREENSHOTS`.
+- **Insumo Excel**: `NOMBRE_INSUMO`, `HOJAS_INSUMO` (list), `NOMBRE_HOJA_CORREOS`,
+  `NOMBRE_TABLA_CORREOS`, `NOMBRE_HOJA_CALENDARIO`, `COLS_REPORTES` (list).
+- **SAP**: `EJECUTABLE_SAP`, `TRANSACCION_REPORTE`, `TRANSACCION_HISTORIAL`,
+  `TRANSACCION_SE`, `TRANSACCIONES_ACTIVAS` (str JSON), `CUENTA_MAYOR`,
+  `CUENTA_TRANSITORIA`, `LAYOUT_TRANSITORIA`, `NOMBRE_TMP_TX`,
+  `TIEMPO_PROGRAMACION` (int), `ESPERA_REPORTE` (int).
+- **Reportes**: `FILAS_NO_NECESARIAS_REPORTE`, `COLUMNAS_REPORTE_TRANSITORIA`
+  (list), `NOMBRE_HOJA_REPORTE_LIMPIO`, `COLUMNAS_ADICIONALES_REPORTE`
+  (str JSON), `NOMBRE_INFORME_FINAL`, `NOMBRE_HOJA_INFORME_FINAL`,
+  `COLUMNAS_A_SUPRIMIR_INFORME` (list), `NOMBRE_HOJA_PROPMULT`,
+  `NOMBRE_HOJA_UNIDAD_DETALLADA`, `NOMBRE_HOJA_SUBDIVISION`.
+- **Ejecución**: `HISTORIAS_ACTIVAS` (list) — HUs que corre la tubería.
+- **Notificaciones**: `NOTIFICACION_INICIO/FIN/ERROR`,
+  `MENSAJE_NOTIFICACION_INICIO/FINAL/ERROR`,
+  `NOTIFICACION_ERROR_REPORTE`, `MENSAJE_NOTIFICACION_ERROR_REPORTE`.
 
 El `model_validator` `_normalizar_valores_crudos` en `ConfiguracionApp` recorre
-**todos** los campos del modelo y convierte automáticamente:
+todos los campos y convierte automáticamente:
 - `str` → `bool` reconociendo `true/1/si/sí/yes` / `false/0/no`
 - `str` → `list[str]` separando por pipe `|`
 - El resto se delega a pydantic (convierte `"42"` → `42` para `int`, etc.)
 
-**Para agregar un nuevo parámetro** solo hay que:
-1. Añadir el campo a `ConfiguracionApp` con su tipo
-2. Insertar la fila en la tabla `parametros` (columnas `nombre` y `valor`)
-3. Acceder como `config.NUEVO_CAMPO` desde cualquier lugar que tenga `ConfiguracionApp`
+**Para agregar un nuevo parámetro**:
+1. Añadir el campo a `ConfiguracionApp` con su tipo (nombre idéntico a la tabla).
+2. Insertar la fila en la tabla `parametros`.
+3. Acceder como `config.NUEVO_CAMPO`.
 
 ### Base de datos
 
-SQL Server via ODBC Driver 17. Esquema `mig_cuentas_transitorias`.
+SQL Server via **ODBC Driver 17** (pyodbc). Esquema definido en
+`.database/ddl-structure-migracion-cuentas-transitorias-tor.sql`.
+`ServidorSQL` mantiene una única conexión reutilizada: se abre perezosamente,
+se reabre si el servidor la cerró y se cierra explícitamente con `cerrar()`
+al finalizar la aplicación.
 
 **Tablas:**
-- **`parametros`** — `nombre` (PK, NVARCHAR), `valor` (NVARCHAR), `descripcion` (NVARCHAR nullable).
-  El tipo ya **no** se almacena en BD: se declara exclusivamente en `ConfiguracionApp`.
-- **`correos`** — `correo` (PK, NVARCHAR), `negocio` (NVARCHAR), `nombre` (NVARCHAR). UNIQUE(correo, nombre).
 
-Script DDL: `.database/ddl-structure-migracion-cuentas-transitorias-tor.sql`.
+| Tabla | Propósito |
+|---|---|
+| `parametros` | `nombre` (PK), `valor`, `descripcion` (nullable). El tipo vive solo en `ConfiguracionApp`. |
+| `correos` | `correo` (PK), `negocio`, `nombre`, `tipo_notificacion` (`TO`/`CC`). Cargada desde el insumo Excel por US01. |
+| `ticket_insumo` | Control de ejecución: `maquina`, `estado`, `observaciones`, `fecha_reporte`, `marca_programacion`. |
+| `control_hu` | `codigo_hu` + `id_ticket` (PK), `estado` (0/1), `contexto` (JSON) por historia. |
+| `calendario_cierre` | Fechas de cierre y procesamiento por mes (referencia). |
+| `nit`, `razon_social`, `denominacion_compras`, `logistico_compras`, `punto_recibo`, `usuario_creacion` | Información descargada de SAP vía SE16. |
+| `tmp_argumentos` | Tabla temporal para lookups por lotes (`InsertarDatosEnColumnas`). |
 
 ### Logging
 
 `ManejadorArchivoDiario` (hereda de `logging.FileHandler`) rota diariamente.
 Formato nombre archivo: `LOG_<COMPUTERNAME>_<USERNAME>_YYYYMMDD.log`.
-Formato mensaje: `%Y-%m-%d %H:%M:%S | LEVEL | logger: | message`.
+Formato mensaje: `%Y-%m-%d %H:%M:%S | LEVEL | logger: | message` (una línea).
 
 `LoggerCaptura` (custom `Logger`) sobreescribe `.error()` para:
 1. Tomar captura de pantalla via `pyautogui.screenshot()`
 2. Guardar en `logs/capturas_pantalla/ERROR_<COMPUTERNAME>_<USERNAME>_YYYYMMDD_HHMMSS.png`
-3. Adjuntar ruta de captura al mensaje de error
+3. Adjuntar ruta de captura al mensaje y **retornar la ruta** (la usan la
+   `Tuberia` y `obtener_ruta_log()` para adjuntar el log activo a los correos)
 
 Configurado en `arranque.py` via `configurar_logging()`.
+`DEPURAR_LOGS` + `TIEMPO_DIAS_DEPURAR_LOG` controlan la depuración de logs y
+temporales antiguos (US00).
 
 ### Notificaciones (correo)
 
 - **Puerto**: `RemitenteCorreo` ABC en `app/dominio/puertos/correo.py`
-- **Adaptador**: `RemitenteCorreoEWS` en `app/infraestructura/correo/servicio_ews.py` — exchangelib con OAuth2
-- **Value object**: `Correo` dataclass + `ConfigRemitenteCorreo` en `app/dominio/entidades/correo.py`
-- **Servicio**: `ServicioNotificacion` en `app/aplicacion/notificaciones/servicio_notificacion.py` — wrappea remitente + Jinja2
-- **Plantilla**: `app/aplicacion/notificaciones/plantilla.html` — HTML email responsive con Jinja2 (titulo, descripcion, proceso, estado, bot, fecha_hora)
+- **Adaptador**: `RemitenteCorreoEWS` en `app/infraestructura/correo/servicio_ews.py`
+  — exchangelib con OAuth2 (client credentials), adjuntos con `FileAttachment`
+  y envío HTML.
+- **Value objects**: `Correo`, `ConfigRemitenteCorreo`, `TiposDestinatarios`
+  en `app/dominio/entidades/correo.py`.
+- **Destinatarios**: leídos del insumo Excel (hoja `NOMBRE_HOJA_CORREOS`) por
+  `obtener_correos_insumo.obtener_correos_notificacion()` al momento del arranque:
+  negocio (TO), soporte RPA (TO) y copias (CC).
+- **Servicio**: `ServicioNotificacion` en
+  `app/aplicacion/notificaciones/servicio_notificacion.py` — wrappea remitente +
+  Jinja2 (`plantilla.html`: titulo, descripcion, proceso, estado, bot,
+  fecha_hora). Los fallos de envío se registran como WARNING sin tumbar el proceso.
+- La `Tuberia` envía error **duplicado**: uno a negocio+soporte con captura, y
+  otro solo a soporte con el log activo adjunto.
 
 ### Tubería / Historias de Usuario
 
-- **Puerto**: `HistoriaUsuario` ABC en `app/dominio/puertos/historias_usuario/us_base.py` — requiere `ejecutar()` + property `nombre`
-- **Orquestador**: `Tuberia` en `app/aplicacion/tuberia.py` — itera historias, notifica inicio/error/fin. En fallo, corta y retorna código 1. Recibe `ConfiguracionApp` (config BD) y `Configuracion` (config `.env`).
+- **Puerto**: `HistoriaUsuario` ABC en `app/dominio/puertos/interfaces/us.py` —
+  requiere `ejecutar()` + atributo de clase `codigo_hu` + property `nombre`.
+- **Orquestador**: `Tuberia` en `app/aplicacion/tuberia.py` — consulta
+  `ctx_ejecucion` en cada iteración; ejecuta solo HUs activas (HU00 siempre);
+  marca completado en `control_hu`; al fallar notifica, marca observación de
+  error en el ticket y corta retornando código 1; al finalizar notifica con el
+  estado real (completado/error) y cierra el ticket si todo salió bien.
+- **Contexto de ejecución**: `ContextoApp` (dataclass mutable) +
+  `ContextoEjecucion` (`historias_activas`, `id_ticket`, `parametros_reporte`),
+  en `app/dominio/entidades/contexto.py`. US00 lo asigna.
+- **Reanudación**: cada HU guarda su contexto JSON en `control_hu`
+  (`actualizar_contexto_hu`) y sus sub-actividades con estado
+  `PENDIENTE/COMPLETADO` (IntEnum); al re-ejecutar se omiten las completadas.
 - **Historias implementadas**:
-  - `ConfiguracionEntorno` (US00) — crea carpetas desde `ConfiguracionApp` (`FOLDER_LOCAL` + `RUTA_TEMPORALES`)
-- **Entry point**: `main.py` — función `principal()` construye `ContextoApp` via `arranque()`, instancia `Tuberia`, llama a `ejecutar()`
+  - `DespliegueAmbienteUS00` (US00) — carpetas, depuración de logs/temporales,
+    validación del insumo (hojas `HOJAS_INSUMO`), ticket activo (`HORAS_CONSULTA_TICKET`)
+    o nuevo, HUs activas, y `ParametrosReporte` desde la hoja calendario
+    (`planificar_dia`: CIERRE / BASE / ventana extemporánea).
+  - `CargueInsumosDBUS01` (US01) — hoja correos del Excel → tabla `correos`
+    (TRUNCATE + INSERT con rollback).
+  - `ProgramacionReporteSapUS02` (US02) — login SAP, limpieza del historial de
+    jobs, programación del job (fecha `PA_STIDA` del ticket), espera de
+    finalización y descarga del CSV a `RUTA_TEMPORALES`.
+  - `GenerarInformeBaseUS03` (US03) — depuración del reporte transitoria,
+    truncado de tablas de transacciones, descarga de información con sesiones
+    SAP corporativo y salud (transacciones SE16), bulk insert en BD y copia del
+    informe base a `RUTA_OUTPUT`.
+  - `ConsolidarReporteBase` (US04) — inserción de columnas adicionales
+    (`TRANSACCIONES_ACTIVAS` + `COLUMNAS_ADICIONALES_REPORTE`), lookups
+    (`InsertarDatosEnColumnas` contra BD y hojas del insumo), supresión de
+    columnas, normalización numérica, desglose de fechas y generación del
+    informe final.
+  - `ReporteExtemporaneoUS05` (US05) — si el calendario lo indica: crea (o
+    reutiliza) un ticket tipo `EXTEMPORANEO`, ejecuta US02–US04 con
+    `informe_extemporaneo=True` bajo ese ticket, restablece el ticket original
+    y completa el extemporáneo.
+- **Entry point**: `main.py` — `principal()` construye `ContextoApp` via
+  `ArranqueBot.arranque()`, instancia la `Tuberia` con todas las HUs y cierra
+  la conexión BD en `finally`.
+
+### Integración SAP (infraestructura/erp)
+
+- **`SapGuiScriptingAdapter`** (`SapConectorPuerto`): levanta/valida el proceso
+  `saplogon.exe` (`EJECUTABLE_SAP`), abre la conexión por nombre
+  (`SAP__CONEXION_CORPORATIVO` / `SAP__CONEXION_SALUD`), diligencia cliente,
+  usuario, contraseña e idioma (ES) y valida la barra de estado (`MessageType=E`
+  lanza `ErrorInicioSesionSAP`). `obtener_sesion_sap()` envuelve el login con
+  `@reintentar(CANTIDAD_INTENTOS, DELAY_BAJO)`.
+- **`SapInteraccionesAdaptador`** (`SapInteraccionesPuerto`): `iniciar_transaccion`,
+  `llenar_campo`, `clic`, `obtener_campo/elemento`, `seleccionar_radio/tab`,
+  `simular_key(vkey)`, `obtener_texto_barra_estado`.
+- **Transacciones SE16** (`app/aplicacion/funciones/transacciones/`):
+  - `tx00_general_se16.TransaccionSE16` — flujo base: consulta BD → clipboard →
+    selección múltiple en SE16 → export CSV a `NOMBRE_TMP_TX` → normalización
+    (`utils.normalizacion`) para bulk insert.
+  - Especializaciones: `tx01_nit`, `tx02_razon_social`,
+    `tx03_denominacion_compras`, `tx04_logistico_compras`, `tx05_punto_recibo`,
+    `tx06_usuario_creacion` (tabla y columnas por clase: `TRANSACCION_TABLA`,
+    `COLUMNAS`, `CODIGO_TX`).
+- **`ProgramadorJobSap`** — diligencia el formulario del reporte (cuenta mayor,
+  `PA_STIDA`, layout, sociedad), programa el job en segundo plano a
+  `now + TIEMPO_PROGRAMACION` minutos y persiste `marca_programacion`.
+- **`DescargarReporteTransitoria`** — espera hasta `marca_programacion +
+  ESPERA_REPORTE`, localiza el job por fecha/hora en el historial, espera estado
+  terminado, calcula páginas, exporta el CSV a `RUTA_TEMPORALES` con nombre
+  `TransitoriaConsolidadoBase[_EXTM]_<ddmmyyyy>.csv`.
+- La limpieza del historial de jobs se ejecuta antes de cada programación (US02).
 
 ### Decorador @reintentar
 
-`app/libreria/reintentos.py` — `@reintentar(veces=3, segundos_espera=2.0, excepciones=(Exception,))`.
-Envuelve la función con reintento configurable. Loggea cada fallo a nivel WARNING.
+`app/libreria/reintentos.py` —
+`@reintentar(veces=3, segundos_espera=2.0, excepciones=(Exception,))`.
+También usable como `reintentar(n)(func)` para envolver funciones en runtime
+(así lo hacen US02/US03 con sus sub-actividades). Loggea cada fallo a WARNING.
 
 ### Jerarquía de excepciones
 
 ```
 Exception
-├── ErrorRemitenteEWS           (hijo directo de Exception — legacy)
-└── ErrorRpa                    (base de todos los errores del framework)
-    ├── ErrorConexionSap         (sesión SAP perdida — no implementado)
-    ├── ErrorElementoSapNoEncontrado (elemento GUI no encontrado — no implementado)
-    ├── ErrorRemitenteCorreo     (fallo en envío de correo)
-    └── ErrorFlujoTrabajo       (fallo de regla de negocio — no implementado)
+├── ErrorRemitenteEWS                       (legacy, hijo directo de Exception)
+└── ErrorRpa                                (base del framework)
+    ├── ErrorInicioSesionSAP                (login SAP)
+    ├── ErrorCierreSesionSAP                (logout SAP)
+    ├── ErrorConexionSap                    (job no programado / sesión perdida)
+    ├── ErrorElementoSapNoEncontrado        (elemento GUI no encontrado, guarda id)
+    ├── ErrorRemitenteCorreo                (envío de correo)
+    ├── ErrorFlujoTrabajo                   (regla de negocio, ej. reglas de división)
+    ├── ErrorInsumoNoEncontrado             (insumo Excel ausente)
+    │   ├── ErrorReporteTransitoriaCancelado
+    │   └── ErrorReporteTransitoriaNoEncontrado
+    ├── ErrorHojasFaltanteEnArchivoInsumo   (hojas faltantes en el insumo)
+    ├── ErrorCargueInsumo                   (fallo cargando hoja → tabla)
+    └── CalendarioIncompletoError es Exception directa (fechas del calendario)
 ```
+
+Nota: `CalendarioIncompletoError` hereda de `Exception`, no de `ErrorRpa`.
 
 ### Dependencias
 
 **Producción** (desde `pyproject.toml`):
-- `exchangelib>=5.6.0` — correo EWS via OAuth2
-- `jinja2>=3.1.6` — plantillas HTML email
-- `pyautogui>=0.9.54` — captura de pantalla en errores
-- `pydantic>=2.13.4` — validación de datos
-- `pydantic-settings>=2.14.2` — carga de configuración desde .env
+- `pandas>=3.0.3` — lectura/transformación de Excel y CSV
+- `openpyxl` — engine Excel (`pd.read_excel` / `to_excel`)
+- `xlrd` — lectura de formatos legados
 - `pyodbc>=5.3.0` — conexión SQL Server
+- `exchangelib>=5.6.0` — correo EWS via OAuth2
+- `jinja2>=3.1.6` — plantillas HTML de correo
+- `pydantic>=2.13.4` / `pydantic-settings>=2.14.2` — configuración y validación
+- `pywin32>=312` — COM para SAP GUI Scripting
+- `psutil>=7.2.2` — gestión del proceso `saplogon.exe`
+- `pyautogui>=0.9.54` — captura de pantalla en errores
+- `babel` / `holidays-co` — fechas y días hábiles en español (CO)
 
 **Dev**:
 - `pytest>=8.0.0` — framework de pruebas
 - `ruff>=0.15.20` — linter + formatter
+- `typing-extensions` — `override`
 
 ## Set de pruebas
 
-63 pruebas unitarias distribuidas en 5 archivos:
+La suite se encuentra en reconstrucción: actualmente no hay tests activos
+(`tests/` contiene solo los paquetes). Ejecutar: `uv run pytest`.
 
-| Archivo | Pruebas | Cobertura |
-|---|---|---|
-| `test_parametros_config.py` | 27 | `ConfiguracionApp` (validación bool/list/int), `ConexionBasedatos` con mock |
-| `test_entidades_dominio.py` | 11 | `Correo`, `ConfigRemitenteCorreo`, `ModeloBaseDatos`, `ModeloParametrosBD` |
-| `test_reintentos.py` | 7 | Decorador `@reintentar`: éxito, fallo, excepción específica, logging, timer |
-| `test_tuberia.py` | 7 | `Tuberia`: flujo exitoso/fallido, corte en error, notificaciones, sin historias |
-| `test_notificaciones.py` | 11 | `ServicioNotificacion` + plantilla HTML: render, envío, CC, error graceful |
-
-Fixtures compartidos en `tests/pruebas_unitarias/conftest.py`.
-
-Ejecutar: `uv run pytest`
-
-## Trabajo pendiente y conocidos
-
-### Adaptador SAP
-
-- `app/infraestructura/sap/` **no existe** — el propósito principal del bot (automatizar SAP GUI) no tiene implementación.
-- No hay test doubles para SAP.
-
-### Mejoras pendientes
-
-- Las consultas SQL en `parametros_config.py` usan **f-strings** — migrar a consultas parametrizadas.
-- `ConexionBasedatos` combina dos responsabilidades (carga parámetros + correos). Separar.
-- `logger.exception()` llamado fuera de bloques `except` en `parametros_config.py` — corregir.
-- Excepciones `ErrorConexionSap`, `ErrorElementoSapNoEncontrado`, `ErrorFlujoTrabajo` definidas pero no implementadas.
-
-### Seguridad
-
-- `.env` está en `.gitignore` — las credenciales no se commitean.
-- Las consultas SQL usan interpolación de strings — riesgo de inyección si el esquema fuera modificable.
-- `TrustServerCertificate=yes` en cadena de conexión — deshabilita validación TLS.
-- Credenciales EWS en texto plano en `.env` — idealmente usar un gestor de secretos.
-
-### NOTA para agentes de IA
+## NOTA para agentes de IA
 
 Este archivo es la fuente única de verdad sobre la arquitectura del proyecto.
 Antes de proponer cambios, leer este archivo completo.

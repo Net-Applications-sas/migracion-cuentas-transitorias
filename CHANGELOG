@@ -16,6 +16,68 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (`MAJ
 ### Corregido
 - Nada por el momento.
 
+## [1.0.1] - 2026-10-30
+
+### Agregado
+- Tabla `usuario_creacion` y transacción SE16 `TransaccionUsuarioCreacion` (tx06)
+  para descargar el usuario creador de cada documento de compras, integrada a la
+  generación y consolidación del informe base.
+
+### Corregido
+- Normalización de separadores del CSV exportado por SAP y manejo de archivos
+  vacíos antes de la lectura con pandas.
+- Normalización de tipos numéricos y supresión de columnas innecesarias en el
+  informe final.
+- Excepción controlada cuando el reporte de transitoria no existe en la ruta
+  local, en lugar de continuar el flujo con datos incompletos.
+
+## [1.0.0] - 2026-10-26
+
+### Agregado
+- Integración completa con **SAP GUI Scripting** (`app/infraestructura/erp/`):
+  `SapGuiScriptingAdapter` (login/logout sobre COM con validación de la barra de
+  estado) y `SapInteraccionesAdaptador` (transacciones, campos, teclas virtuales
+  y lectura de barra de estado), con sus puertos `SapConectorPuerto` y
+  `SapInteraccionesPuerto` en el dominio. Credenciales por variables de entorno
+  (`SAP__*`) para las conexiones corporativo y salud.
+- Migración de las historias de usuario de RPA AA a Python:
+  - **US01** Cargue de insumos: hoja de correos del Excel → tabla `correos`
+    (TRUNCATE + INSERT con rollback).
+  - **US02** Programación y descarga del reporte transitoria: limpieza del
+    historial de jobs, programación del job con la fecha `PA_STIDA` del
+    calendario, espera de finalización y descarga del CSV.
+  - **US03** Creación del informe base: depuración del reporte, descarga de
+    información vía transacciones SE16 en SAP corporativo y salud, bulk insert
+    en la base de datos y generación del informe Excel.
+  - **US04** Consolidación del reporte base: lookups contra BD y hojas del
+    insumo (NIT, razón social, denominación de compras, logístico de compras,
+    punto de recibo, prop-multi, unidad detallada, subdivisión y negocio),
+    desglose de fechas y generación del informe final.
+- Transacciones SE16 parametrizables (`tx00`–`tx05`): NIT, razón social,
+  denominación de compras, logístico de compras y punto de recibo, con
+  selección múltiple vía clipboard, exportación a CSV y normalización previa
+  a la carga en BD.
+- `UtilidadesDB`: gestión de tickets de insumo (creación, búsqueda por ventana
+  de horas, completado) y `control_hu` (estado y contexto JSON por historia),
+  que permite reanudar ejecuciones interrumpidas.
+- Servicio de fechas `fechas_reporte`: cálculo del mes de cierre y
+  planificación (CIERRE / BASE / ventana extemporánea) a partir de la hoja
+  calendario del insumo.
+- Despliegue del ambiente por variables de entorno y carga de los parámetros
+  operativos completos desde la tabla `parametros`.
+- Lookups personalizables y escalables para el informe final
+  (`InsertarDatosEnColumnas`) con columnas adicionales configurables.
+
+### Cambiado
+- Mensajes de notificación centralizados: asuntos y descripciones parametrizados
+  en la tabla `parametros` y renderizados con la plantilla HTML (Jinja2).
+
+### Corregido
+- Estado de tickets e historias de usuario persistido en la base de datos,
+  permitiendo retomar la ejecución desde el último paso completado.
+- Formato del logging de auditoría en una sola línea (sin saltos de línea) en
+  el archivo diario.
+
 ## [0.0.1] - 2026-07-14
 
 ### Agregado
