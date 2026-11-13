@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from enum import IntEnum, StrEnum
 from logging import getLogger
+from pathlib import Path
 
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.configuracion import ConfiguracionApp
@@ -131,6 +132,8 @@ class DescargarReporteTransitoria:
                 logger.warning("El reporte de la fila %s fue cancelado", fila)
                 raise ErrorReporteTransitoriaCancelado(f"Reporte en fila {fila} cancelado")
 
+        raise ErrorReporteTransitoriaCancelado("Se han agotado los intentos de espera para reporte")
+
     def _obtener_estado_reporte(self, fila: int) -> str:
         return self._sap.obtener_campo(SelectoresSap.ESTADO_REPORTE.format(fila=fila))
 
@@ -169,6 +172,7 @@ class DescargarReporteTransitoria:
             self._seleccionar_rango_paginas(cantidad_paginas)
             self._iniciar_proceso_descarga()
             ruta_archivo = self._configurar_ruta_y_nombre(fecha_programacion)
+            self._eliminar_archivo_previo(ruta_archivo)
             self._confirmar_descarga()
             return ruta_archivo
         except Exception as exc:
@@ -210,3 +214,14 @@ class DescargarReporteTransitoria:
 
     def _confirmar_descarga(self) -> None:
         self._sap.simular_key(VKey.ENTER)
+
+    def _eliminar_archivo_previo(self, ruta: str) -> None:
+        """Elimina el archivo destino para evitar el diálogo de reemplazo de SAP."""
+        try:
+            if Path(ruta).exists():
+                logger.info("Eliminando archivo previo %s", ruta)
+                Path(ruta).unlink(missing_ok=True)
+        except Exception as exc:
+            msg = f"No se pudo eliminar el archivo previo {ruta}"
+            logger.exception(msg)
+            raise ErrorRpa(f"{msg}: {exc}") from exc

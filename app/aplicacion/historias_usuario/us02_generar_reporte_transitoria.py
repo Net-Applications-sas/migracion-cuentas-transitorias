@@ -63,7 +63,9 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
             contrasena=self._config.root.sap.contrasena_corporativo,
         )
 
-        contexto = self._cargar_contexto()
+        scontexto = self._utilsdb.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
+        contexto = json.loads(scontexto or "{}")
+
         sub_actividades: list[tuple[str, Callable[[dict], None]]] = [
             ("programacion", self._programar_reporte),
             ("descarga", self._descargar_reporte),
@@ -89,17 +91,9 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         sub_contexto["estado"] = EstadoInterno.COMPLETADO
         self._utilsdb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, contexto)
 
-    def _cargar_contexto(self) -> dict:
-        contexto = self._utilsdb.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
-        return json.loads(contexto or "{}")
-
     def _programar_reporte(self, _: dict) -> None:
-        if self._contexto_app.ctx_ejecucion is None:
-            raise ErrorRpa("No se ha cargado el contexto de ejecución")
-
-        fecha_reporte = self._contexto_app.ctx_ejecucion.parametros_reporte.fecha_sap
         config = ConfigProgramadorJob(self._config, self._id_ticket, self._db, self.sap_interaccion)
-        programador = ProgramadorJobSap(config, fecha_reporte)
+        programador = ProgramadorJobSap(config)
 
         self._limpiar_historial_jobs(self.sap_interaccion)
         programador.programar_job_sap()
@@ -133,4 +127,9 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
         except Exception as exc:
             logger.warning("Error limpiando el historial de jobs en sap %s", exc)
         finally:  # Termina la transacción independiente del resultado
-            sap.simular_key(vkey=VKeys.TERMINAR_TRANSACCION)
+            try:
+                sap.simular_key(vkey=VKeys.TERMINAR_TRANSACCION)
+            except Exception as exc:
+                logger.warning(
+                    "No se pudo cerrar la transacción de limpieza de jobs en SAP: %s", exc
+                )
