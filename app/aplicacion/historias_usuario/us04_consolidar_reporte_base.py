@@ -129,7 +129,7 @@ class ConsolidarReporteBase(HistoriaUsuario):
             df.insert(indice, nombre, valores)
             logger.info("Columna %s insertada en la posición %d", nombre, indice)
 
-        return df.copy()
+        return df
 
     def _desglozar_columnas(self, df: pd.DataFrame, columna: str) -> pd.DataFrame:
         mapper = {1: "Dia", 2: "Mes", 3: "Año"}  # Espacio necesasrio, evitar colición de nombres
@@ -146,4 +146,4 @@ class ConsolidarReporteBase(HistoriaUsuario):
         for nombre_columna in reversed(df_desglosado.columns):
             df.insert(posicion, nombre_columna, df_desglosado[nombre_columna])
 
-        return df.copy()
+        return df
