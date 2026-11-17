@@ -1,6 +1,6 @@
 [project]
 name = "migracion-rpa-cuentas-transitorias"
-version = "1.0.1"
+version = "1.2.1"
 description = "Proceso de migración cuenta transitoria de RPA de AA a Python scripting"
 readme = "README.md"
 requires-python = ">=3.11"

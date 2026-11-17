@@ -5,7 +5,17 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (`MAJOR.MINOR.PATCH`).
 
-## [Sin publicar]
+## [1.2.1] - 2026-11-17
+
+### Agregado
+- Historia de usuario **US05 — Reporte extemporáneo**: cuando el calendario lo
+  indica, crea (o reutiliza) un ticket tipo `EXTEMPORANEO`, ejecuta US02–US04
+  con la fecha extemporánea bajo ese ticket, restablece el ticket original y
+  completa el extemporáneo.
+- Excepción `CalendarioIncompletoError` con notificación por correo cuando la
+  hoja calendario del insumo no tiene los datos del mes.
+- Parámetros de configuración para calendario y notificaciones de reporte
+  (extemporáneo y error de reporte).
 
 ### Cambiado
 - Lecturas de Excel migradas al motor `calamine` (Rust) — ~5–10× más rápido que
@@ -20,9 +30,19 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (`MAJ
 - `ServidorSQL.seleccionar` confirma la transacción de la consulta inmediatamente
   después de la lectura, liberando los locks al instante en lugar de retenerlos
   hasta el próximo commit.
+- Eliminación de `functools.cache` en `insertar_informacion` para evitar consumo
+  innecesario de memoria con DataFrames grandes.
 
 ### Corregido
-- Nada por el momento.
+- Persistencia de la fecha de reporte del calendario en el ticket, para que el
+  job SAP se programe con el `PA_STIDA` correcto.
+- La consulta de base de datos retorna `None` (y no `TypeError`) cuando no hay
+  filas.
+- Error de negocio (`ErrorFlujoTrabajo`) en lugar de `AssertionError` para
+  reglas de división desconocidas.
+- Estado de error reportado en la notificación final cuando la tubería falla.
+- Omisión de procesos inaccesibles al buscar `saplogon.exe` y cierre forzado
+  del proceso en timeout.
 
 ## [1.0.1] - 2026-10-30
 
