@@ -38,6 +38,11 @@ def configurar_logging(
     raiz.handlers.clear()
     raiz.setLevel(nivel)
     raiz.addHandler(manejador_archivo)
+
+    # Se omiten los logs de librerías externas para evitar ruido en la salida de logs
+    logging.getLogger("exchangelib").setLevel(logging.WARNING)
+    logging.getLogger("requests_oauthlib").setLevel(logging.WARNING)
+    logging.getLogger("urllib3").setLevel(logging.WARNING)
     logger.info("Logging configurado con nivel %s", nivel)
 
 
