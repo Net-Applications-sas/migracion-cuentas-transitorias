@@ -1,6 +1,6 @@
 # migracion-rpa-cuentas-transitorias
 
-![Versión](https://img.shields.io/badge/version-1.0.1-blue?style=flat-square)
+![Versión](https://img.shields.io/badge/version-1.2.1-blue?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![SQL Server](https://img.shields.io/badge/SQL_Server-ODBC_17-CC2927?style=flat-square&logo=microsoftsqlserver&logoColor=white)
 ![SAP](https://img.shields.io/badge/SAP-GUI_Scripting-0A6ED1?style=flat-square&logo=sap&logoColor=white)
