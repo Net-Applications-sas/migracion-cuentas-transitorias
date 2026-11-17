@@ -24,8 +24,8 @@ class ColFechas(StrEnum):
 class ConsolidarReporteBase(HistoriaUsuario):
     codigo_hu = "HU04"
 
-    def __init__(self, contexto_app: ContextoApp) -> None:
-        self._contexto_app = contexto_app
+    def __init__(self, contexto_app: ContextoApp, informe_extemporaneo: bool = False) -> None:
+        self._contexto_app, self._informe_extemporaneo = contexto_app, informe_extemporaneo
         self._config = contexto_app.configuracion
         self._db = contexto_app.basedatos
         self._esquema = contexto_app.configuracion.root.base_datos.esquema
@@ -48,8 +48,13 @@ class ConsolidarReporteBase(HistoriaUsuario):
         df = self._insertar_columnas_adicionales(df, columnas)
         insertar_info = InsertarDatosEnColumnas(self._config, self._db, self._esquema)
         df = insertar_info.ejecutar(df)  # Insertar información en las columnas según configuración
-        df = self._suprimir_columnas(df)  # Suprimir columnas que no se necesita en el informe final
-        df = self._normalizar_tipos_numericos(df)  # Convierte todas la columnas a tipo numérico
+
+        # Crear un pipe line para realizar normalizaciones según correspondan
+        df = (
+            df.pipe(self._normalizar_campo_usuario_creador)  # Para los valores que no aparezcan
+            .pipe(self._normalizar_columnas)  # Normalizar nombre y columnas no necesarias
+            .pipe(self._normalizar_tipos_numericos)  # Convierte todas la columnas a tipo numérico
+        )
 
         for columna in ColFechas:
             if columna not in df.columns:
@@ -58,15 +63,29 @@ class ConsolidarReporteBase(HistoriaUsuario):
 
             df = self._desglozar_columnas(df, columna)
 
-        df.to_excel(self._informe, index=False, sheet_name=self._config.NOMBRE_HOJA_INFORME_FINAL)
+        df.to_excel(
+            self._informe,
+            index=False,
+            sheet_name=self._config.NOMBRE_HOJA_INFORME_FINAL,
+            engine="xlsxwriter",
+        )
         logger.info("Informe final guardado en: %s", self._informe)
         self._utilsdb.actualizar_contexto_hu(
             self.codigo_hu, self._id_ticket, {"ruta": str(self._informe)}
         )
 
-    def _suprimir_columnas(self, df: pd.DataFrame) -> pd.DataFrame:
+    def _normalizar_columnas(self, df: pd.DataFrame) -> pd.DataFrame:
+        # Eliminar columnas no necesarias según configuración y normalizar nombres de columnas
         columnas_a_suprimir = self._config.COLUMNAS_A_SUPRIMIR_INFORME
-        return df.drop(columns=columnas_a_suprimir, errors="ignore")
+        df = df.drop(columns=columnas_a_suprimir, errors="ignore")
+        # Normalizar nombres de columnas según configuración
+        nombres_normalizados = json.loads(self._config.NOMBRES_COLUMNAS_NORMALIZADOS)
+        df = df.rename(columns=nombres_normalizados)
+        return df
+
+    def _normalizar_campo_usuario_creador(self, df: pd.DataFrame) -> pd.DataFrame:
+        df.loc[df["usuario_creacion"].eq("-"), "usuario_creacion"] = df["usuario_ingreso"]
+        return df
 
     def _normalizar_tipos_numericos(self, df: pd.DataFrame) -> pd.DataFrame:
         return df.apply(lambda col: pd.to_numeric(col, errors="coerce").fillna(col))
@@ -74,7 +93,12 @@ class ConsolidarReporteBase(HistoriaUsuario):
     @property
     def _informe(self) -> Path:
         fecha = self._utilsdb._consultar_fecha_programacion(id_ticket=self._id_ticket)
-        nombre = self._config.NOMBRE_INFORME_FINAL.format(fecha=fecha.strftime("%d%m%Y"))
+
+        nombre_base = self._config.NOMBRE_INFORME_FINAL
+        if self._informe_extemporaneo:
+            nombre_base += "_EXTM"
+
+        nombre = nombre_base + "_{fecha}".format(fecha=fecha.strftime("%d%m%Y"))
         return Path(self._config.RUTA_OUTPUT) / f"{nombre}.xlsx"
 
     @property
@@ -110,7 +134,7 @@ class ConsolidarReporteBase(HistoriaUsuario):
             df.insert(indice, nombre, valores)
             logger.info("Columna %s insertada en la posición %d", nombre, indice)
 
-        return df.copy()
+        return df
 
     def _desglozar_columnas(self, df: pd.DataFrame, columna: str) -> pd.DataFrame:
         mapper = {1: "Dia", 2: "Mes", 3: "Año"}  # Espacio necesasrio, evitar colición de nombres
@@ -127,4 +151,4 @@ class ConsolidarReporteBase(HistoriaUsuario):
         for nombre_columna in reversed(df_desglosado.columns):
             df.insert(posicion, nombre_columna, df_desglosado[nombre_columna])
 
-        return df.copy()
+        return df

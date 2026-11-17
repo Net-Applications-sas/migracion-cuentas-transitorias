@@ -32,3 +32,10 @@ class PuertoBaseDatos(ABC):
         Debe ser implementado por cualquier clase que herede de PuertoBaseDatos.
         """
         raise NotImplementedError
+
+    @abstractmethod
+    def cerrar(self) -> None:
+        """Cierra los recursos de conexión mantenidos por el adaptador.
+        El llamador es responsable de invocarlo al finalizar la aplicación.
+        """
+        raise NotImplementedError

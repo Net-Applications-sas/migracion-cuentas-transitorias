@@ -40,15 +40,21 @@ class EstadoInterno(IntEnum):
 
 # Clase principal para la generación del informe general
 class GenerarInformeBaseUS03(HistoriaUsuario):
-    NOMBRE_INFORME_TRANSITORIA = "TransitoriaConsolidadoBaseInforme_{fecha}.xlsx"
     codigo_hu = "HU03"
 
-    def __init__(self, contexto_app: ContextoApp) -> None:
-        self._ctx_app = contexto_app
+    def __init__(self, contexto_app: ContextoApp, informe_extemporaneo: bool = False) -> None:
+        self._ctx_app, self._informe_extemporaneo = contexto_app, informe_extemporaneo
         self._config = contexto_app.configuracion
         self._db = contexto_app.basedatos
         self._esquema = contexto_app.configuracion.root.base_datos.esquema
         self._utilsdb = UtilidadesDB(self._config, self._db)
+
+    @property
+    def nombre_informe_transitoria(self) -> str:
+        nombre_base = "TransitoriaConsolidadoBaseInforme"
+        if self._informe_extemporaneo:
+            nombre_base += "_EXTM"
+        return nombre_base + "_{fecha}.xlsx"
 
     # Metódo publico para la generación del informe
     @override
@@ -220,7 +226,7 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
     @property
     def _nombre_reporte(self) -> str:
         fecha_reporte = self._utilsdb._consultar_fecha_programacion(id_ticket=self._id_ticket)
-        return self.NOMBRE_INFORME_TRANSITORIA.format(fecha=fecha_reporte.strftime("%d%m%Y"))
+        return self.nombre_informe_transitoria.format(fecha=fecha_reporte.strftime("%d%m%Y"))
 
     # Sub-metodos que realizan actividades relacionadas a la generación del informe general
     def _obtener_reporte_transitoria(self) -> Path:

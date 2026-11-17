@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from enum import IntEnum, StrEnum
 from logging import getLogger
+from pathlib import Path
 
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.configuracion import ConfiguracionApp
@@ -68,15 +69,21 @@ class ConfigDescargarReporte:
 class DescargarReporteTransitoria:
     FILA_INICIO_TABLA = 3
     INCREMENTO_PAGINAS = 400
-    NOMBRE_ARCHIVO_DEFAULT = "TransitoriaConsolidadoBase_{fecha}.csv"
 
-    def __init__(self, config_descargar_transitoria: ConfigDescargarReporte) -> None:
-        self._config = config_descargar_transitoria.config
+    def __init__(self, config: ConfigDescargarReporte, reporte_extemporaneo: bool = False) -> None:
+        self._config, self._reporte_extemporaneo = config.config, reporte_extemporaneo
         self._esquema = self._config.root.base_datos.esquema
-        self._id_ticket = config_descargar_transitoria.ticket
-        self._db = config_descargar_transitoria.db
-        self._sap = config_descargar_transitoria.sap
+        self._id_ticket = config.ticket
+        self._db, self._sap = config.db, config.sap
         self._utils_db = UtilidadesDB(self._config, self._db)
+
+    @property
+    def nombre_archivo(self) -> str:
+        nombre_base = "TransitoriaConsolidadoBase"
+        if self._reporte_extemporaneo:
+            nombre_base += "_EXTM"
+
+        return nombre_base + "_{fecha}.csv"
 
     # Flujo principal para decargar el reporte de la transitoria en sap
     def descargar_reporte(self) -> str:
@@ -84,7 +91,10 @@ class DescargarReporteTransitoria:
         # 1. Iniciar transacción para descargar el reporte de transitoria
         # 2. Consultar fecha de programación del reporte
         self._sap.iniciar_transaccion(self._config.TRANSACCION_HISTORIAL)
+
+        # La fecha de guardado del archivo debe ser la fecha de gestión/ejecución actual
         fecha_programacion = self._utils_db._consultar_fecha_programacion(self._id_ticket)
+
         self._esperar_generacion_reporte_sap(fecha_programacion)
         fila_reporte = self._buscar_fila_reporte_sap(fecha_programacion)
         self._esperar_hasta_terminado(fila_reporte)
@@ -121,6 +131,8 @@ class DescargarReporteTransitoria:
                 # -3 por las filas que ocupan los encabezados y los campos en blanco de la tabla
                 logger.warning("El reporte de la fila %s fue cancelado", fila)
                 raise ErrorReporteTransitoriaCancelado(f"Reporte en fila {fila} cancelado")
+
+        raise ErrorReporteTransitoriaCancelado("Se han agotado los intentos de espera para reporte")
 
     def _obtener_estado_reporte(self, fila: int) -> str:
         return self._sap.obtener_campo(SelectoresSap.ESTADO_REPORTE.format(fila=fila))
@@ -160,6 +172,7 @@ class DescargarReporteTransitoria:
             self._seleccionar_rango_paginas(cantidad_paginas)
             self._iniciar_proceso_descarga()
             ruta_archivo = self._configurar_ruta_y_nombre(fecha_programacion)
+            self._eliminar_archivo_previo(ruta_archivo)
             self._confirmar_descarga()
             return ruta_archivo
         except Exception as exc:
@@ -191,9 +204,9 @@ class DescargarReporteTransitoria:
         self._sap.clic(SelectoresSap.BOTON_CONFIRMAR_1)
 
     def _configurar_ruta_y_nombre(self, fecha_programacion: datetime) -> str:
-        fecha_str = fecha_programacion.strftime("%d%m%Y_%H%M%S")
+        fecha_str = fecha_programacion.strftime("%d%m%Y")
         carpeta_local = rf"{self._config.FOLDER_LOCAL}\{self._config.RUTA_TEMPORALES}"
-        nombre_archivo = self.NOMBRE_ARCHIVO_DEFAULT.format(fecha=fecha_str)
+        nombre_archivo = self.nombre_archivo.format(fecha=fecha_str)
 
         self._sap.llenar_campo(SelectoresSap.CAMPO_RUTA, valor=carpeta_local)
         self._sap.llenar_campo(SelectoresSap.CAMPO_NOMBRE_ARCHIVO, valor=nombre_archivo)
@@ -201,3 +214,14 @@ class DescargarReporteTransitoria:
 
     def _confirmar_descarga(self) -> None:
         self._sap.simular_key(VKey.ENTER)
+
+    def _eliminar_archivo_previo(self, ruta: str) -> None:
+        """Elimina el archivo destino para evitar el diálogo de reemplazo de SAP."""
+        try:
+            if Path(ruta).exists():
+                logger.info("Eliminando archivo previo %s", ruta)
+                Path(ruta).unlink(missing_ok=True)
+        except Exception as exc:
+            msg = f"No se pudo eliminar el archivo previo {ruta}"
+            logger.exception(msg)
+            raise ErrorRpa(f"{msg}: {exc}") from exc

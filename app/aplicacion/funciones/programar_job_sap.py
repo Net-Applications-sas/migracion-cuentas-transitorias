@@ -19,6 +19,7 @@ class VKey(IntEnum):
     ENTER = 13  # Simula Shift+F1
     INICIAR_SEGUNDO_PLANO = 11  # Simula F11
     SALIR_TRANSACCION = 3  # Simula F3
+    ACTIVAR_VISTA_ENTRADA = 28  # Simula F4
 
 
 # Configuración de selectores
@@ -74,6 +75,7 @@ class ProgramadorJobSap:
             CampoSap(path=SelectoresSap.CUENTA_TRANSITORIA, valor=self._config.CUENTA_TRANSITORIA),
         ]
         self._sap.iniciar_transaccion(self._config.TRANSACCION_REPORTE)
+        self._sap.simular_key(VKey.ACTIVAR_VISTA_ENTRADA)  # Necesario para mitigar CeBes vacios
         for campo in campos_sap:
             self._sap.llenar_campo(campo.path, campo.valor)
 
@@ -127,8 +129,12 @@ class ProgramadorJobSap:
         return datetime.now() + timedelta(minutes=self._config.TIEMPO_PROGRAMACION)
 
     def _guardar_marca_programacion(self, marca: datetime) -> None:
-        query = f"""UPDATE {self._esquema}.ticket_insumo 
-        SET marca_programacion = ? WHERE id_ticket = ?"""
+        query = f"""
+        UPDATE {self._esquema}.ticket_insumo
+        SET
+        marca_programacion = ?
+        WHERE id_ticket = ?
+        """
         cursor = self._db.conectar()
 
         try:

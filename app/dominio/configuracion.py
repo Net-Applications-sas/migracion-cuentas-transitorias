@@ -83,6 +83,12 @@ class ConfiguracionApp(BaseModel):
     MENSAJE_NOTIFICACION_FINAL: str
     MENSAJE_NOTIFICACION_ERROR: str
     COLUMNAS_A_SUPRIMIR_INFORME: list[str]
+    NOMBRE_HOJA_CALENDARIO: str
+    COLS_REPORTES: list[str]
+    NOTIFICACION_ERROR_REPORTE: str
+    MENSAJE_NOTIFICACION_ERROR_REPORTE: str
+    HORAS_CONSULTA_TICKET: int
+    NOMBRES_COLUMNAS_NORMALIZADOS: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")

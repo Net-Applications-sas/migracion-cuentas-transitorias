@@ -1,6 +1,6 @@
 [project]
 name = "migracion-rpa-cuentas-transitorias"
-version = "0.1.0"
+version = "1.0.1"
 description = "Proceso de migración cuenta transitoria de RPA de AA a Python scripting"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -16,8 +16,10 @@ dependencies = [
     "pydantic>=2.13.4",
     "pydantic-settings>=2.14.2",
     "pyodbc>=5.3.0",
+    "python-calamine>=0.9.1",
     "pywin32>=312",
     "xlrd>=2.0.2",
+    "xlsxwriter>=3.3.1",
 ]
 
 [dependency-groups]

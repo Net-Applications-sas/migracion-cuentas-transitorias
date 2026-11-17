@@ -1,39 +1,41 @@
 import logging
 import re
 from datetime import datetime, timedelta
-from enum import StrEnum
 from pathlib import Path
 
 import pandas as pd
 from typing_extensions import override
 
 from app.aplicacion.funciones.parametros_config import ConfiguracionApp
-from app.dominio.entidades.contexto import ContextoApp, ContextoEjecucion
+from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
+from app.dominio.entidades.contexto import (
+    ContextoApp,
+    ContextoEjecucion,
+    FilaCalendario,
+    ParametrosReporte,
+    TipoReporte,
+)
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
+from app.dominio.services.fechas_reporte import mes_anterior, planificar_dia
 from app.libreria.excepciones import (
+    CalendarioIncompletoError,
     ErrorHojasFaltanteEnArchivoInsumo,
     ErrorInsumoNoEncontrado,
     ErrorRpa,
 )
-
-
-class TipoReporte(StrEnum):
-    INTERNO = "reporte-interno"
-    CIERRE = "reporte-cierre"
-
 
 logger = logging.getLogger(__name__)
 
 
 class DespliegueAmbienteUS00(HistoriaUsuario):
     codigo_hu = "HU00"
+    formato = "%Y-%m-%d %H:%M:%S"
 
     def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos, ctx: ContextoApp) -> None:
-        self._config = config
-        self._db = db
-        self._contexto_app = ctx
-        self._esquema = config.root.base_datos.esquema
+        self._config, self._db = config, db
+        self._contexto_app, self._esquema = ctx, config.root.base_datos.esquema
+        self._utilsdb = UtilidadesDB(config=self._config, db=self._db)
 
     @override
     def ejecutar(self) -> None:
@@ -50,7 +52,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             carpeta_temporal = Path(self._config.FOLDER_LOCAL) / self._config.RUTA_TEMPORALES
 
             self._depurar_logs(carpeta_logs, dias_permanencia)
-            self._depurar_elementos_temporales(carpeta_temporal, dias_permanencia)
+            self._depurar_elementos_temporales(carpeta_temporal, dias_permanencia - 1)
 
         # todo: incluir validación de existencia de archivo de configuraciones
         # todo: si no existe tomarlo de un repositorio que contenga la versión más reciente insumo
@@ -61,7 +63,70 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         # Creación y validación de los tickets de insumo y la información de las hitorias de usuario
         id_ticket = self._obtener_ticket_insumo()
         hu_activas = self._historias_activas(self._db, self._esquema, self._config, id_ticket)
-        self._contexto_app.ctx_ejecucion = ContextoEjecucion(hu_activas, id_ticket)
+        parametros_reporte = self.reporte(archivo_insumo, id_ticket)
+
+        # La fecha del calendario (PA_STIDA) debe vivir en el ticket, no la fecha de creación
+        self._utilsdb.actualizar_fecha_reporte(id_ticket, parametros_reporte.fecha)
+
+        self._contexto_app.ctx_ejecucion = ContextoEjecucion(
+            hu_activas, id_ticket, parametros_reporte
+        )
+
+    def reporte(self, insumo: str, id_ticket: int) -> ParametrosReporte:
+        ctx = self._contexto_app.ctx_ejecucion
+        if ctx is not None and ctx.parametros_reporte is not None:
+            return ctx.parametros_reporte
+
+        hoy = datetime.now()
+        mes = mes_anterior(hoy)
+        df = pd.read_excel(
+            insumo,
+            sheet_name=self._config.NOMBRE_HOJA_CALENDARIO,
+            engine="calamine",
+            skiprows=1,
+            usecols=self._config.COLS_REPORTES,
+            dtype=str,
+        )
+        fila = df[df["MESES"] == mes].iloc[0]
+        fila_reporte = FilaCalendario(
+            mes=str(fila["MESES"]),
+            fecha_procesar_bot=pd.to_datetime(fila["FECHA PROCESAR BOT"], format=self.formato),
+            informe_extemporaneo=pd.to_datetime(fila["INFORME EXTEMPORANEO"], format=self.formato),
+        )
+
+        try:
+            plan = planificar_dia(hoy=datetime.now(), fila=fila_reporte)
+        except (CalendarioIncompletoError, ValueError) as exc:
+            logger.warning(f"Calendrio incompleto o con invalido: {str(exc)}")
+            self._notificar_reportes(exc)  # Se notifica al usuario sobre error por medio del correo
+            raise
+
+        if plan.tipo == TipoReporte.CIERRE:
+            logger.info("Se ha determinado que el tipo de reporte es CIERRE")
+            self._actualizar_reporte_cierre(id_ticket=id_ticket)
+
+        return plan
+
+    def _notificar_reportes(self, exc: Exception) -> None:
+        self._contexto_app.notificador.notificar(
+            asunto=self._config.NOTIFICACION_ERROR_REPORTE,
+            detalles=f"{self._config.MENSAJE_NOTIFICACION_ERROR_REPORTE} {str(exc)}",
+            estado="error",
+        )
+
+    def _actualizar_reporte_cierre(self, id_ticket: int) -> None:
+        query = f"UPDATE {self._esquema}.control_hu SET tipo_reporte = 'CIERRE' WHERE id_ticket = ?"
+
+        cursor = self._db.conectar()
+        try:
+            cursor.ejecutar(consulta=query, parametros=(id_ticket,))
+            cursor.confirmar()
+        except Exception as exc:
+            msg = "Error actualizando tipo de reporte a CIERRE %s"
+            logger.exception(msg, exc)
+            raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
 
     @staticmethod
     def _historias_por_ticket(db: PuertoBaseDatos, esquema: str, id_ticket: int) -> list[str]:
@@ -77,25 +142,6 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             logger.exception(msg, id_ticket, exc)
             raise ErrorRpa(msg) from exc
 
-    @staticmethod
-    def _set_historias_por_ticket(
-        db: PuertoBaseDatos, esquema: str, id_ticket: int, historias: list[str]
-    ) -> None:
-        logger.info("Configurando historias de usuario para el ticket %s", id_ticket)
-        query = f"INSERT INTO {esquema}.control_hu (codigo_hu, id_ticket) VALUES (?, ?)"
-        parametros = [(historia, id_ticket) for historia in historias]
-        cursor = db.conectar()
-
-        try:
-            cursor.ejecutar_muchos(consulta=query, parametros=parametros)
-            cursor.confirmar()
-        except Exception as exc:
-            msg = "Error configurando historias usuario %s %s"
-            logger.exception(msg, id_ticket, exc)
-            raise ErrorRpa(msg) from exc
-        finally:
-            cursor.cerrar()
-
     def _historias_activas(
         self, db: PuertoBaseDatos, esquema: str, config: ConfiguracionApp, id_ticket: int
     ) -> list[str]:
@@ -107,7 +153,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
 
             if not historias_por_ticket and not historias_en_db:
                 historias = config.HISTORIAS_ACTIVAS
-                DespliegueAmbienteUS00._set_historias_por_ticket(db, esquema, id_ticket, historias)
+                self._utilsdb.configurar_hu_por_ticket(id_ticket, historias)
                 return historias
 
             return historias_por_ticket
@@ -142,47 +188,25 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
 
     def _buscar_ticket_activo(self) -> int | None:
         query = f"""
-        SELECT id_ticket FROM {self._esquema}.ticket_insumo WHERE estado = ? 
-        AND DATEDIFF(HOUR, fecha_creacion, GETDATE()) < 20 ORDER BY fecha_creacion DESC
+        SELECT id_ticket
+        FROM {self._esquema}.ticket_insumo
+        WHERE estado = ?
+        AND DATEDIFF(HOUR, fecha_creacion, GETDATE()) < ?
+        AND tipo_reporte <> 'EXTEMPORANEO'
+        ORDER BY fecha_creacion DESC
         """
 
         try:
             logger.info("Buscando ticket de insumo activo")
-            resultado = self._db.seleccionar(consulta=query, parametros=(0,))
+            resultado = self._db.seleccionar(
+                consulta=query, parametros=(0, self._config.HORAS_CONSULTA_TICKET)
+            )
             if resultado and isinstance(resultado[0][0], int):
                 return resultado[0][0]
             return None
         except Exception as exc:
             logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc
-
-    def _crear_nuevo_ticket(self) -> int:
-        import socket
-
-        nombre_maquina: str = socket.gethostname()
-        fecha_actual: datetime = datetime.now()
-
-        query = f"""
-        INSERT INTO {self._esquema}.ticket_insumo (maquina, fecha_reporte)
-        OUTPUT INSERTED.id_ticket VALUES (?, ?)
-        """
-        cursor = self._db.conectar()
-
-        try:
-            logger.info("Creando un nuevo ticket de insumo")
-            cursor.ejecutar(consulta=query, parametros=(nombre_maquina, fecha_actual))
-            id_ticket = cursor.obtener_una()
-            cursor.confirmar()
-
-            if not id_ticket or not isinstance(id_ticket, int):
-                raise ValueError("Error creando nuevo ticket insumo, Id no obtenido correctamente")
-
-            return id_ticket
-        except Exception as exc:
-            logger.exception("Error creando un nuevo ticket de insumo %s", exc)
-            raise ErrorRpa("Error realizando la creación de ticket de insumo %s", str(exc)) from exc
-        finally:
-            cursor.cerrar()
 
     def _obtener_ticket_insumo(self) -> int:
         try:
@@ -191,7 +215,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
                 return ticket
 
             logger.info("No se encontró un ticket de insumo activo, se procede a crear uno nuevo")
-            return self._crear_nuevo_ticket()  # Crear uno nuevo correspondiente a la máquina
+            return self._utilsdb.crear_ticket()  # Crear uno nuevo correspondiente a la máquina
         except Exception as exc:
             logger.exception("Error realizando la consulta de ticket de insumo %s", exc)
             raise ErrorRpa("Error realizando la consulta de ticket de insumo %s", str(exc)) from exc

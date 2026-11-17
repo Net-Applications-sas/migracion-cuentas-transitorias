@@ -3,6 +3,7 @@ from datetime import datetime
 from logging import getLogger
 
 from app.dominio.configuracion import ConfiguracionApp
+from app.dominio.entidades.contexto import TipoReporte
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.libreria.excepciones import ErrorRpa
 
@@ -45,13 +46,31 @@ class UtilidadesDB:
         finally:
             cursor.cerrar()
 
+    def actualizar_fecha_reporte(self, id_ticket: int, fecha_reporte: datetime) -> None:
+        """Persiste la fecha del reporte (PA_STIDA) calculada por el calendario,
+        para que la programación del job en SAP use la fecha correcta y no la de
+        creación del ticket."""
+        logger.info("Actualizando fecha de reporte del ticket %d", id_ticket)
+        query = f"UPDATE {self._esquema}.ticket_insumo SET fecha_reporte = ? WHERE id_ticket = ?"
+
+        cursor = self._db.conectar()
+        try:
+            cursor.ejecutar(query, (fecha_reporte, id_ticket))
+            cursor.confirmar()
+        except Exception as exc:
+            msg = f"Error actualizando la fecha de reporte del ticket {id_ticket}: {exc}"
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
+
     def _validar_historias(self, id_ticket: int) -> int:
         query = f"""
         SELECT CASE 
         WHEN EXISTS(
             SELECT 1
-            FROM RPA_QA.CuentaTransitoriaMig.ticket_insumo ti
-            INNER JOIN RPA_QA.CuentaTransitoriaMig.control_hu ch 
+            FROM {self._esquema}.ticket_insumo ti
+            INNER JOIN {self._esquema}.control_hu ch 
             ON
             ti.id_ticket = ch.id_ticket
             WHERE ti.id_ticket = {id_ticket}
@@ -72,6 +91,72 @@ class UtilidadesDB:
         except Exception as exc:
             msg = "Error intentando validar HU para el ticket %s"
             raise ErrorRpa(msg % id_ticket) from exc
+
+    def crear_ticket(
+        self, tipo_ticket: TipoReporte = TipoReporte.BASE, fecha: datetime | None = None
+    ) -> int:
+        import socket
+
+        nombre_maquina: str = socket.gethostname()
+        if fecha is None:
+            fecha = datetime.now()
+
+        query = f"""
+        INSERT INTO {self._esquema}.ticket_insumo (maquina, fecha_reporte, tipo_reporte)
+        OUTPUT INSERTED.id_ticket VALUES (?, ?, ?)
+        """
+        cursor = self._db.conectar()
+
+        try:
+            logger.info("Creando un nuevo ticket de insumo")
+            cursor.ejecutar(consulta=query, parametros=(nombre_maquina, fecha, tipo_ticket))
+            id_ticket = cursor.obtener_una()
+            cursor.confirmar()
+
+            if not id_ticket or not isinstance(id_ticket, int):
+                raise ValueError("Error creando nuevo ticket insumo, Id no obtenido correctamente")
+
+            return id_ticket
+        except Exception as exc:
+            logger.exception("Error creando un nuevo ticket de insumo %s", exc)
+            raise ErrorRpa("Error realizando la creación de ticket de insumo %s", str(exc)) from exc
+        finally:
+            cursor.cerrar()
+
+    def configurar_hu_por_ticket(self, id_ticket: int, historias: list[str]) -> None:
+        logger.info("Configurando historias de usuario para el ticket %s", id_ticket)
+        query = f"INSERT INTO {self._esquema}.control_hu (codigo_hu, id_ticket) VALUES (?, ?)"
+        parametros = [(historia, id_ticket) for historia in historias]
+        cursor = self._db.conectar()
+
+        try:
+            cursor.ejecutar_muchos(consulta=query, parametros=parametros)
+            cursor.confirmar()
+        except Exception as exc:
+            msg = "Error configurando historias usuario %s %s"
+            logger.exception(msg, id_ticket, exc)
+            raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
+
+    def completar_ticket(self, id_ticket: int, observaciones: str = "TICKET COMPLETADO") -> None:
+        query = f"""
+        UPDATE {self._esquema}.ticket_insumo
+        SET
+        estado = 1, observaciones = ?
+        WHERE id_ticket = ?
+        """
+        cursor = self._db.conectar()
+
+        try:
+            cursor.ejecutar(query, (observaciones, id_ticket))
+            cursor.confirmar()
+        except Exception as exc:
+            msg = f"Error completando ticket {id_ticket} {exc}"
+            logger.exception(msg)
+            raise ErrorRpa(msg) from exc
+        finally:
+            cursor.cerrar()
 
     def completar_historia_usuario(self, cod_hu: str, id_ticket: int) -> None:
         logger.info("Actualizando estado de la historia de usuario: %s", cod_hu)

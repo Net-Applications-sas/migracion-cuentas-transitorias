@@ -19,7 +19,7 @@ def obtener_correos_notificacion(config: ConfiguracionApp) -> TiposDestinatarios
     Retorna: una tupa con las listas de los correos de los usuariospara la notificación
     """
     archivo_insumos = Path(config.RUTA_INPUT) / f"{config.NOMBRE_INSUMO}.xlsx"
-    df = pd.read_excel(archivo_insumos, sheet_name=config.NOMBRE_HOJA_CORREOS, engine="openpyxl")
+    df = pd.read_excel(archivo_insumos, sheet_name=config.NOMBRE_HOJA_CORREOS, engine="calamine")
 
     negocio = (
         df["correo"]

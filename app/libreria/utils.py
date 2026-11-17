@@ -99,7 +99,7 @@ def leer_archivo_excel(
     import pandas as pd
 
     try:
-        df = pd.read_excel(ruta, sheet_name=hoja, usecols=columnas)
+        df = pd.read_excel(ruta, sheet_name=hoja, usecols=columnas, engine="calamine")
         df = df.map(lambda columna: columna.strip() if isinstance(columna, str) else columna)
         df = df.map(
             lambda x: (
@@ -135,21 +135,40 @@ def obtener_nombre_mes(mes_anterior: int = 0) -> str:
 
 
 def obtener_proceso(nombre: str) -> int | None:
-    """Obtiene el PID del proceso con el nombre especificado"""
-    for p in psutil.process_iter(["username", "name", "pid"]):
+    """Obtiene el PID del primer proceso cuyo nombre coincida (sin distinción
+    de mayúsculas).
+
+    Los procesos a los que no se puede acceder (ej. procesos de otros
+    usuarios con permisos restringidos) se omiten y la búsqueda continúa:
+    abortar por ellos rompería el login de SAP sin motivo real.
+    """
+    for proceso in psutil.process_iter(["username", "name", "pid"]):
         try:
-            if p.info["username"] is not None and p.name().lower() == nombre.lower():
-                return p.info["pid"]
-        except Exception as e:
-            raise ValueError(f"Error obteniendo el proceso {nombre} para el usuario: {e}") from e
+            if proceso.info["username"] is not None and proceso.name().lower() == nombre.lower():
+                return proceso.info["pid"]
+        except psutil.Error:
+            continue  # Proceso inaccesible, terminado o en zombie: se omite
+        except Exception as exc:
+            logger.warning("No se pudo inspeccionar un proceso: %s", exc)
+            continue
 
     return None
 
 
 def terminar_proceso(pid: int) -> None:
-    """Termina el proceso indicado después de iterar todos los procesos Actuales
-    Args: nombre proceso: string
-    Return: None"""
-    proceso = psutil.Process(pid=pid)
-    proceso.terminate()
-    logging.info("Proceso con PID=%s terminado correctamente", pid)
+    """Termina el proceso indicado: primero solicita un cierre ordenado y,
+    si no responde, lo fuerza. Evita arrancar una nueva instancia mientras
+    la anterior sigue viva."""
+    try:
+        proceso = psutil.Process(pid=pid)
+        proceso.terminate()
+        try:
+            proceso.wait(timeout=5)
+        except psutil.TimeoutExpired:
+            logger.warning("El proceso %d no respondió a terminate, se fuerza el cierre", pid)
+            proceso.kill()
+            proceso.wait(timeout=5)
+
+        logging.info("Proceso con PID=%s terminado correctamente", pid)
+    except psutil.NoSuchProcess:
+        logger.info("El proceso %d ya no existe, nada por terminar", pid)
