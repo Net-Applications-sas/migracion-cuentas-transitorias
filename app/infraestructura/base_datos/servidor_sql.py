@@ -24,7 +24,14 @@ class _CursorAdaptador:
         self._cursor.close()
 
     def ejecutar_muchos(self, consulta: str, parametros: list[tuple]) -> None:
-        self._cursor.executemany(consulta, parametros)
+        # fast_executemany serializa el lote completo en una sola ida al servidor
+        # (por defecto pyodbc envía una ida y vuelta por fila). Se activa solo
+        # durante esta operación para no alterar el comportamiento de execute().
+        self._cursor.fast_executemany = True
+        try:
+            self._cursor.executemany(consulta, parametros)
+        finally:
+            self._cursor.fast_executemany = False
 
     def confirmar(self) -> None:
         self._cursor.commit()
@@ -83,7 +90,11 @@ class ServidorSQL(PuertoBaseDatos):
         cursor = self.conectar()
         try:
             cursor.ejecutar(consulta=consulta, parametros=parametros)
-            return cursor.obtener_todas()
+            filas = cursor.obtener_todas()
+            # Confirma y libera los locks de la lectura de inmediato; sin esto
+            # la transacción de la consulta queda abierta hasta el próximo commit.
+            cursor.confirmar()
+            return filas
         finally:
             cursor.cerrar()
 

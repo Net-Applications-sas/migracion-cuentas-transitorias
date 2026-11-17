@@ -15,7 +15,6 @@ class TablaInsumo:
     def desde_dataframe(cls, hoja: str, df: pd.DataFrame) -> TablaInsumo:
         columnas = tuple(df.columns)
         filas = [
-            tuple(None if pd.isna(v) else v for v in row)
-            for row in df.itertuples(index=False)
+            tuple(None if pd.isna(v) else v for v in row) for row in df.itertuples(index=False)
         ]
         return cls(nombre_tabla=hoja, columnas=columnas, filas=filas)

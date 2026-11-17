@@ -1,4 +1,3 @@
-import functools
 from enum import StrEnum
 from logging import getLogger
 from pathlib import Path
@@ -153,9 +152,8 @@ class InsertarDatosEnColumnas:
     def _normalizar(valor: object) -> str:
         return str(valor).strip().casefold()
 
-    @functools.cache  # noqa: B019
     def _leer_hoja(self, nombre_hoja: str) -> pd.DataFrame:
-        return pd.read_excel(self._informe, sheet_name=nombre_hoja, engine="openpyxl")
+        return pd.read_excel(self._informe, sheet_name=nombre_hoja, engine="calamine")
 
     def _consultar_db(self, paso: LookupDB) -> dict[str, object]:
         consulta = f"""

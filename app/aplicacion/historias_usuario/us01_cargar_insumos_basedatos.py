@@ -61,7 +61,7 @@ class CargueInsumosDBUS01(HistoriaUsuario):
                 continue
 
             logger.info("Procesando la hoja %s -> tabla %s", hoja, nombre_tabla)
-            df = pd.read_excel(ruta, sheet_name=hoja)
+            df = pd.read_excel(ruta, sheet_name=hoja, engine="calamine")
             tabla = TablaInsumo.desde_dataframe(hoja=nombre_tabla, df=df)
 
             cursor = self._basedatos.conectar()

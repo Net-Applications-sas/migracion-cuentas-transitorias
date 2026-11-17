@@ -26,7 +26,12 @@ class DepurarReporteTransitoria:
         reporte = self._completar_tipos_de_datos(df=reporte_limpio)
 
         ruta = Path(self._config.FOLDER_LOCAL) / self._config.RUTA_TEMPORALES / self._nombre_reporte
-        reporte.to_excel(ruta, sheet_name=self._config.NOMBRE_HOJA_REPORTE_LIMPIO, index=False)
+        reporte.to_excel(
+            ruta,
+            sheet_name=self._config.NOMBRE_HOJA_REPORTE_LIMPIO,
+            index=False,
+            engine="xlsxwriter",
+        )
 
         logger.info("Archivo temporal depurado correctamente %s", ruta)
         return ruta  # Objeto tipo Path con la ubicación del archivo depurado
