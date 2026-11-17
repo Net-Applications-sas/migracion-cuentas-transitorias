@@ -7,11 +7,19 @@ y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (`MAJ
 
 ## [Sin publicar]
 
-### Agregado
-- Nada por el momento.
-
 ### Cambiado
-- Nada por el momento.
+- Lecturas de Excel migradas al motor `calamine` (Rust) — ~5–10× más rápido que
+  openpyxl — en `leer_archivo_excel`, `insertar_informacion`, `obtener_correos_insumo`,
+  US00 (calendario) y US01.
+- Escrituras de Excel migradas al motor `xlsxwriter` — ~3–5× más rápido que
+  openpyxl — en el informe final (US04) y la copia del informe base
+  (`depurar_reporte_transitoria`).
+- `ServidorSQL.ejecutar_muchos` activa `fast_executemany` de pyodbc durante el
+  bulk insert: el lote completo viaja en una sola ida al servidor en lugar de
+  una ida y vuelta por fila (~10–100× en inserts masivos de US01/US03).
+- `ServidorSQL.seleccionar` confirma la transacción de la consulta inmediatamente
+  después de la lectura, liberando los locks al instante en lugar de retenerlos
+  hasta el próximo commit.
 
 ### Corregido
 - Nada por el momento.

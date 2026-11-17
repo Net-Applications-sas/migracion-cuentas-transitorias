@@ -348,7 +348,11 @@ Nota: `CalendarioIncompletoError` hereda de `Exception`, no de `ErrorRpa`.
 
 **Producción** (desde `pyproject.toml`):
 - `pandas>=3.0.3` — lectura/transformación de Excel y CSV
-- `openpyxl` — engine Excel (`pd.read_excel` / `to_excel`)
+- `openpyxl` — motor Excel por defecto de pandas (fallback)
+- `python-calamine` — motor de **lectura** Excel (`pd.read_excel(engine="calamine")`,
+  ~5–10× más rápido que openpyxl); usado en todas las lecturas del proyecto
+- `xlsxwriter` — motor de **escritura** Excel (`df.to_excel(engine="xlsxwriter")`,
+  ~3–5× más rápido que openpyxl); usado en `us04` y `depurar_reporte_transitoria`
 - `xlrd` — lectura de formatos legados
 - `pyodbc>=5.3.0` — conexión SQL Server
 - `exchangelib>=5.6.0` — correo EWS via OAuth2
