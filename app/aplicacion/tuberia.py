@@ -51,9 +51,10 @@ class Tuberia:
                     logger.info("HU omitida por configuración | codigo=%s", hu.codigo_hu)
                     continue
 
-                logger.info("Inicio ejecución HU | codigo=%s | nombre=%s", hu.codigo_hu, hu.nombre)
+                msg = "ejecución HU | codigo=%s | nombre=%s | proceso=%s"
+                logger.info("Inicio " + msg, hu.codigo_hu, hu.nombre, self._config.NICKNAME_PROCESO)
                 hu.ejecutar()
-                logger.info("Fin ejecución HU | codigo=%s | nombre=%s", hu.codigo_hu, hu.nombre)
+                logger.info("Fin " + msg, hu.codigo_hu, hu.nombre, self._config.NICKNAME_PROCESO)
 
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
                     self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)
