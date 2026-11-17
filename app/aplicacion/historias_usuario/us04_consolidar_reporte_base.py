@@ -63,7 +63,12 @@ class ConsolidarReporteBase(HistoriaUsuario):
 
             df = self._desglozar_columnas(df, columna)
 
-        df.to_excel(self._informe, index=False, sheet_name=self._config.NOMBRE_HOJA_INFORME_FINAL)
+        df.to_excel(
+            self._informe,
+            index=False,
+            sheet_name=self._config.NOMBRE_HOJA_INFORME_FINAL,
+            engine="xlsxwriter",
+        )
         logger.info("Informe final guardado en: %s", self._informe)
         self._utilsdb.actualizar_contexto_hu(
             self.codigo_hu, self._id_ticket, {"ruta": str(self._informe)}

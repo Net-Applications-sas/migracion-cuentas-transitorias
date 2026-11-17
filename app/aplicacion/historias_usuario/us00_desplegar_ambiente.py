@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 class DespliegueAmbienteUS00(HistoriaUsuario):
     codigo_hu = "HU00"
-    formato = "%Y-%d-%m %H:%M:%S"
+    formato = "%Y-%m-%d %H:%M:%S"
 
     def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos, ctx: ContextoApp) -> None:
         self._config, self._db = config, db
@@ -82,7 +82,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         df = pd.read_excel(
             insumo,
             sheet_name=self._config.NOMBRE_HOJA_CALENDARIO,
-            engine="openpyxl",
+            engine="calamine",
             skiprows=1,
             usecols=self._config.COLS_REPORTES,
             dtype=str,

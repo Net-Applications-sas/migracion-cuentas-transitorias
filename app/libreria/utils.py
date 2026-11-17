@@ -99,7 +99,7 @@ def leer_archivo_excel(
     import pandas as pd
 
     try:
-        df = pd.read_excel(ruta, sheet_name=hoja, usecols=columnas)
+        df = pd.read_excel(ruta, sheet_name=hoja, usecols=columnas, engine="calamine")
         df = df.map(lambda columna: columna.strip() if isinstance(columna, str) else columna)
         df = df.map(
             lambda x: (

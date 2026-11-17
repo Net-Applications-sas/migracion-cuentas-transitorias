@@ -153,7 +153,7 @@ class InsertarDatosEnColumnas:
         return str(valor).strip().casefold()
 
     def _leer_hoja(self, nombre_hoja: str) -> pd.DataFrame:
-        return pd.read_excel(self._informe, sheet_name=nombre_hoja, engine="openpyxl")
+        return pd.read_excel(self._informe, sheet_name=nombre_hoja, engine="calamine")
 
     def _consultar_db(self, paso: LookupDB) -> dict[str, object]:
         consulta = f"""
