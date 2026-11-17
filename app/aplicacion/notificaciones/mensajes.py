@@ -13,9 +13,7 @@ DIRECTORIO_BASE = Path(__file__).resolve().parent
 RUTA_PLANTILLA = DIRECTORIO_BASE / "plantilla.html"
 
 
-def obtener_html(
-    titulo: str, descripcion: str, estado: str, nombre: str, apodo: str
-) -> str:
+def obtener_html(titulo: str, descripcion: str, estado: str, nombre: str, apodo: str) -> str:
     fecha = datetime.now().strftime("%d-%m-%Y %H:%M:%S")
 
     with RUTA_PLANTILLA.open(encoding="utf-8") as f:
