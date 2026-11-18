@@ -39,7 +39,12 @@ class CargueInsumosDBUS01(HistoriaUsuario):
 
     @override
     def ejecutar(self) -> None:
-        """Realiza cargue de insumos hacía la base de datos, se asegura que todo este actualizado"""
+        """Realiza el cargue de insumos hacia la base de datos, se asegura que
+        todo esté actualizado y registra el contexto de la historia.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         mapper = self._mapeo_hoja_a_tabla
         self._actualizar_insumos_basedatos(mapper)
 

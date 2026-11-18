@@ -24,6 +24,13 @@ class Tuberia:
         self._utilsdb = UtilidadesDB(self._config, self._base_datos)
 
     def ejecutar(self) -> int:
+        """Ejecuta las historias de usuario activas en orden, notificando el
+        inicio, los errores y el fin del proceso completo.
+
+        Returns:
+            int: código de salida del proceso (0 si todas las HUs se
+            completaron, 1 si alguna falló).
+        """
         inicio = time.time()  # Necesario para calcular el tiempo total de ejecución y registrarlo
 
         logger.info(self._config.root.logs.mensaje_inicio)
@@ -51,9 +58,10 @@ class Tuberia:
                     logger.info("HU omitida por configuración | codigo=%s", hu.codigo_hu)
                     continue
 
-                logger.info("Inicio ejecución HU | codigo=%s | nombre=%s", hu.codigo_hu, hu.nombre)
+                msg = "ejecución HU | codigo=%s | nombre=%s | proceso=%s"
+                logger.info("Inicio " + msg, hu.codigo_hu, hu.nombre, self._config.NICKNAME_PROCESO)
                 hu.ejecutar()
-                logger.info("Fin ejecución HU | codigo=%s | nombre=%s", hu.codigo_hu, hu.nombre)
+                logger.info("Fin " + msg, hu.codigo_hu, hu.nombre, self._config.NICKNAME_PROCESO)
 
                 if hu.codigo_hu != "HU00" and ctx_ejecucion is not None:
                     self._utilsdb.completar_historia_usuario(hu.codigo_hu, ctx_ejecucion.id_ticket)

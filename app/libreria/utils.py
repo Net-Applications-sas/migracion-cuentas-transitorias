@@ -14,7 +14,17 @@ logger = logging.getLogger(__name__)
 
 
 def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None = None) -> None:
-    """Normaliza la información del archivo descargado de SAP que viene en csv para insertar."""
+    """Normaliza la información del archivo descargado de SAP que viene en csv para insertar.
+
+    Args:
+        archivo (str): ruta del archivo CSV descargado de SAP a normalizar.
+        cols (list[str]): columnas que se deben conservar del archivo.
+        mapping (dict[str, str] | None): mapeo de renombrado de columnas
+            (nombre original → nuevo nombre), opcional.
+
+    Returns:
+        None: no retorna ningún valor; el archivo se sobrescribe normalizado.
+    """
     ruta = normalizar_archivo_csv(archivo)
     logger.info("Normalizando archivo NIT | ruta=%s", ruta)
     df = pd.read_csv(
@@ -38,6 +48,17 @@ def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None 
 
 
 def normalizar_archivo_csv(file: str) -> Path:
+    """Normaliza un archivo CSV eliminando comillas y detectando su encoding.
+
+    Args:
+        file (str): ruta del archivo CSV a normalizar.
+
+    Returns:
+        Path: ruta del archivo normalizado y guardado en UTF-8.
+
+    Raises:
+        ValueError: si el archivo está vacío.
+    """
     logger.info("Eliminando caracteres especiales del archivo CSV | archivo=%s", file)
     shutil.copy(file, f"{file}.bak")  # Crear copia de seguridad del archivo original
     ruta = Path(file)
@@ -59,6 +80,15 @@ def normalizar_archivo_csv(file: str) -> Path:
 
 
 def detectar_encoding(raw: bytes) -> str:
+    """Detecta el encoding de un flujo de bytes a partir de su BOM y contenido.
+
+    Args:
+        raw (bytes): bytes crudos del archivo a analizar.
+
+    Returns:
+        str: nombre del encoding detectado (utf-8-sig, utf-16, utf-16-le,
+        utf-16-be, utf-8, cp1252 o latin-1).
+    """
     if raw.startswith(codecs.BOM_UTF8):
         return "utf-8-sig"
     if raw.startswith(codecs.BOM_UTF16_LE) or raw.startswith(codecs.BOM_UTF16_BE):
@@ -115,21 +145,44 @@ def leer_archivo_excel(
 
 
 def es_dia_habil(fecha: date | None = None) -> bool:
-    """Devuelve True si la fecha es un día hábil, False en caso contrario"""
+    """Determina si una fecha es día hábil (no festivo y entre lunes a viernes).
+
+    Args:
+        fecha (date | None): fecha a evaluar; si es None se usa la fecha actual.
+
+    Returns:
+        bool: True si la fecha es día hábil, False en caso contrario.
+    """
     if fecha is None:
         fecha = datetime.now().date()
     return not is_holiday_date(fecha) and fecha.weekday() < 5
 
 
 def obtener_nombre_dia(fecha: date | None = None) -> str:
-    """Devuelve el nombre del día de la semana para una fecha específica"""
+    """Obtiene el nombre del día de la semana en español para una fecha.
+
+    Args:
+        fecha (date | None): fecha a consultar; si es None se usa la fecha actual.
+
+    Returns:
+        str: nombre del día de la semana con la primera letra en mayúscula
+        (ej. "Lunes").
+    """
     if fecha is None:
         fecha = datetime.now().date()
     return format_date(fecha, format="EEEE", locale="es").capitalize()
 
 
 def obtener_nombre_mes(mes_anterior: int = 0) -> str:
-    """Devuelve el nombre del mes anterior al actual"""
+    """Obtiene el nombre del mes en español, desplazado desde el mes actual.
+
+    Args:
+        mes_anterior (int): número de meses hacia atrás desde el mes actual
+            (0 = mes actual, 1 = mes anterior).
+
+    Returns:
+        str: nombre del mes con la primera letra en mayúscula (ej. "Octubre").
+    """
     fecha_computada = datetime.now() - relativedelta(months=mes_anterior)
     return format_date(fecha_computada, format="MMMM", locale="es").capitalize()
 
@@ -141,6 +194,13 @@ def obtener_proceso(nombre: str) -> int | None:
     Los procesos a los que no se puede acceder (ej. procesos de otros
     usuarios con permisos restringidos) se omiten y la búsqueda continúa:
     abortar por ellos rompería el login de SAP sin motivo real.
+
+    Args:
+        nombre (str): nombre del proceso a buscar (ej. "saplogon.exe"),
+            sin distinción de mayúsculas.
+
+    Returns:
+        int | None: PID del primer proceso encontrado, o None si no existe.
     """
     for proceso in psutil.process_iter(["username", "name", "pid"]):
         try:
@@ -158,7 +218,14 @@ def obtener_proceso(nombre: str) -> int | None:
 def terminar_proceso(pid: int) -> None:
     """Termina el proceso indicado: primero solicita un cierre ordenado y,
     si no responde, lo fuerza. Evita arrancar una nueva instancia mientras
-    la anterior sigue viva."""
+    la anterior sigue viva.
+
+    Args:
+        pid (int): identificador (PID) del proceso a terminar.
+
+    Returns:
+        None: no retorna ningún valor.
+    """
     try:
         proceso = psutil.Process(pid=pid)
         proceso.terminate()

@@ -16,6 +16,17 @@ class DepurarReporteTransitoria:
         self._config = config
 
     def depurar_reporte_transitoria(self) -> Path:
+        """Depura el reporte de transitoria descargado: valida su existencia,
+        normaliza el separador del CSV, elimina filas y columnas innecesarias,
+        completa tipos de datos y guarda el resultado en Excel.
+
+        Returns:
+            Path: ruta del archivo Excel depurado generado en la carpeta temporal.
+
+        Raises:
+            ErrorReporteTransitoriaNoEncontrado: si el reporte no existe en la
+                ruta local.
+        """
         if not self._reporte.exists():
             logger.warning("Reporte transitoria no encontralo localmente %s", self._reporte.name)
             raise ErrorReporteTransitoriaNoEncontrado(f"Ruta reporte {self._reporte}")

@@ -122,6 +122,17 @@ class InsertarDatosEnColumnas:
         )
 
     def ejecutar(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Ejecuta la secuencia de lookups configurada: para cada paso, calcula
+        los valores de la columna destino y completa solo las celdas vacías.
+
+        Args:
+            df (pd.DataFrame): DataFrame del informe base con las columnas
+                origen y destino de cada lookup.
+
+        Returns:
+            pd.DataFrame: DataFrame con las columnas destino completadas
+            según la configuración de lookups.
+        """
         for paso in self._pasos:
             logger.info(f"Insertando información del paso: {paso.destino}")
             valores = (

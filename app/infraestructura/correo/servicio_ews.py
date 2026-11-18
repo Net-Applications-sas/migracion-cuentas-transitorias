@@ -24,9 +24,22 @@ logger = logging.getLogger(__name__)
 
 class CredencialesOAuth2Cliente(OAuth2Credentials):
     def session_params(self) -> dict[str, Any]:
+        """Construye los parámetros de sesión OAuth2 para la conexión EWS.
+
+        Returns:
+            dict[str, Any]: parámetros de sesión con el token de acceso.
+        """
         return {"token": self.access_token}
 
     def refresh(self, session: Any) -> None:
+        """Invalida el token de acceso actual para forzar una nueva autenticación.
+
+        Args:
+            session (Any): sesión de la que se solicita refrescar el token.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         self.access_token = None
 
 
@@ -57,6 +70,19 @@ class RemitenteCorreoEWS(RemitenteCorreo):
         )
 
     def enviar(self, correo: Correo) -> None:
+        """Envía un correo en formato HTML mediante EWS, adjuntando los
+        archivos indicados si existen.
+
+        Args:
+            correo (Correo): value object con asunto, cuerpo, destinatarios
+                y adjuntos del correo a enviar.
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRemitenteEWS: si el envío del correo falla por un error de EWS.
+        """
         mensaje = Message(
             account=self._cuenta,
             subject=correo.asunto,

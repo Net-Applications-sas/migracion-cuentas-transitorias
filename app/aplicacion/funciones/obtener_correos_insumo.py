@@ -14,9 +14,15 @@ from app.dominio.entidades.correo import TiposDestinatarios
 
 def obtener_correos_notificacion(config: ConfiguracionApp) -> TiposDestinatarios:
     """Consulta en el archivo de insumos la hoja de correos para obtener los correos de los usuarios
-    interesados
+    interesados.
 
-    Retorna: una tupa con las listas de los correos de los usuariospara la notificación
+    Args:
+        config (ConfiguracionApp): configuración de la aplicación con la ruta
+            del insumo y el nombre de la hoja de correos.
+
+    Returns:
+        TiposDestinatarios: listas de correos clasificadas por destino
+        (negocio, soporte RPA y copias).
     """
     archivo_insumos = Path(config.RUTA_INPUT) / f"{config.NOMBRE_INSUMO}.xlsx"
     df = pd.read_excel(archivo_insumos, sheet_name=config.NOMBRE_HOJA_CORREOS, engine="calamine")
