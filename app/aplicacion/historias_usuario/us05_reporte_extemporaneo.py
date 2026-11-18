@@ -20,6 +20,18 @@ class ReporteExtemporaneoUS05(HistoriaUsuario):
         self._utilsdb = UtilidadesDB(config=self._config, db=contexto_app.basedatos)
 
     def ejecutar(self) -> None:
+        """Ejecuta el reporte extemporáneo cuando el calendario lo indica: crea
+        (o reutiliza) un ticket tipo EXTEMPORANEO, ejecuta bajo ese ticket las
+        HUs de reporte configuradas y, al finalizar, restablece el ticket
+        original y completa el ticket extemporáneo.
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ValueError: si el contexto de ejecución no está asignado.
+            ErrorRpa: si falla la ejecución de las HUs para el reporte extemporáneo.
+        """
         ctx = self._ctx_app.ctx_ejecucion
         if ctx is None:
             raise ValueError("El contexto de ejecución no puede ser None al ejecutar")
@@ -65,6 +77,18 @@ class ReporteExtemporaneoUS05(HistoriaUsuario):
             self._utilsdb.completar_ticket(ticket_extemporaneo, observaciones)
 
     def crear_ticket(self, contexto: dict, fecha: datetime | None = None) -> int:
+        """Crea un ticket de reporte extemporáneo, o reutiliza el existente si
+        ya fue creado en una ejecución anterior, y configura en él las HUs de reporte.
+
+        Args:
+            contexto (dict): contexto JSON de la HU05 con el ticket extemporáneo
+                previo (si existe).
+            fecha (datetime | None): fecha de referencia del reporte
+                extemporáneo para el ticket (por defecto None).
+
+        Returns:
+            int: identificador del ticket extemporáneo creado o reutilizado.
+        """
         # Validar si existe algún ticket activo para el reporte extemporaneo
         ticket_activo = contexto.get("ticket_extemporaneo", None)
         if ticket_activo is not None:

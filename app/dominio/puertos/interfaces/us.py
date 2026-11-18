@@ -15,5 +15,9 @@ class HistoriaUsuario(ABC):
 
     @abstractmethod
     def ejecutar(self) -> None:
-        """Ejecuta la lógica de negocio de la historia de usuario"""
+        """Ejecuta la lógica de negocio de la historia de usuario.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         raise NotImplementedError

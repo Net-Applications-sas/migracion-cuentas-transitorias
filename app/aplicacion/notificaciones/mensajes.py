@@ -14,6 +14,18 @@ RUTA_PLANTILLA = DIRECTORIO_BASE / "plantilla.html"
 
 
 def obtener_html(titulo: str, descripcion: str, estado: str, nombre: str, apodo: str) -> str:
+    """Renderiza la plantilla HTML de notificación con los datos del mensaje.
+
+    Args:
+        titulo (str): título del correo (asunto).
+        descripcion (str): descripción o detalle del estado del proceso.
+        estado (str): estado de la ejecución (ej. completado, error).
+        nombre (str): nombre del proceso que envía la notificación.
+        apodo (str): apodo (nickname) del bot que ejecuta el proceso.
+
+    Returns:
+        str: cuerpo del correo en HTML ya renderizado.
+    """
     fecha = datetime.now().strftime("%d-%m-%Y %H:%M:%S")
 
     with RUTA_PLANTILLA.open(encoding="utf-8") as f:

@@ -16,6 +16,19 @@ logger = logging.getLogger(__name__)
 def configurar_logging(
     auditoria: Path, capturas_pantalla: Path, nivel: TipoLogger = "DEBUG"
 ) -> None:
+    """Configura el logging raíz del sistema: logger con captura de pantalla,
+    archivo de log diario y nivel de verbosity.
+
+    Args:
+        auditoria (Path): directorio donde se escriben los archivos de log diarios.
+        capturas_pantalla (Path): directorio donde se guardan las capturas de
+            pantalla tomadas en errores.
+        nivel (TipoLogger): nivel de logging para el logger raíz
+            (DEBUG, INFO, WARNING o ERROR).
+
+    Returns:
+        None: no retorna ningún valor.
+    """
     formato = FormateadorUnaLinea(
         "%(asctime)s | %(levelname)s | %(name)s: | %(message)s",
         datefmt="%Y-%m-%d %H:%M:%S",
@@ -57,6 +70,15 @@ def _actualizar_loggers_existentes() -> None:
 
 class FormateadorUnaLinea(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:
+        """Da formato al registro de log en una sola línea, reemplazando los
+        saltos de línea del mensaje por el separador " | ".
+
+        Args:
+            record (logging.LogRecord): registro de log a formatear.
+
+        Returns:
+            str: mensaje formateado en una sola línea.
+        """
         mensaje = record.getMessage()
         record.msg = mensaje.replace("\n", " | ").replace("\r", "")
         record.args = None
@@ -78,6 +100,18 @@ class LoggerCaptura(logging.Logger):
     nombre_usuario: str | None = None
 
     def error(self, msg, *args, **kwargs) -> Path | None:  # type: ignore[override]
+        """Registra un mensaje de error y toma automáticamente una captura de
+        pantalla, agregando su ruta al mensaje y retornándola al llamador.
+
+        Args:
+            msg (str): mensaje de error a registrar.
+            *args (Any): argumentos posicionales para el formato del mensaje.
+            **kwargs (Any): argumentos con nombre para el formato del mensaje.
+
+        Returns:
+            Path | None: ruta de la captura de pantalla generada, o None si
+            no hay directorio de capturas configurado o la captura falló.
+        """
         ruta_captura: Path | None = None
 
         if self.directorio_capturas is not None:
@@ -127,6 +161,14 @@ class ManejadorArchivoDiario(logging.FileHandler):
 
     # Sobrescribe el método emit para cambiar el archivo de log cada día
     def emit(self, record: logging.LogRecord) -> None:
+        """Escribe un registro de log, rotando el archivo cuando cambia el día.
+
+        Args:
+            record (logging.LogRecord): registro de log a escribir.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         hoy = self._hoy()
 
         if hoy != self._fecha_actual:
@@ -155,6 +197,12 @@ class ManejadorArchivoDiario(logging.FileHandler):
 
 # Función especial para ser reutilizada en la obtención del archivo de log actual
 def obtener_ruta_log() -> Path | None:
+    """Obtiene la ruta del archivo de log diario activo del logger raíz.
+
+    Returns:
+        Path | None: ruta del archivo de log configurado en el manejador
+        diario, o None si no existe tal manejador.
+    """
     raiz = logging.getLogger()
     for manejador in raiz.handlers:
         if isinstance(manejador, ManejadorArchivoDiario):

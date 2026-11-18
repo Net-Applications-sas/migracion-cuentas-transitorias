@@ -20,24 +20,76 @@ MESES = [
 
 
 def ultimo_dia_mes_anterior(hoy: datetime) -> datetime:
+    """Calcula el último día del mes anterior a la fecha indicada.
+
+    Args:
+        hoy (datetime): fecha de referencia.
+
+    Returns:
+        datetime: fecha del último día del mes anterior.
+    """
     return hoy.replace(day=1) - timedelta(days=1)
 
 
 def mes_anterior(hoy: datetime) -> str:
+    """Obtiene el nombre del mes anterior a la fecha indicada.
+
+    Args:
+        hoy (datetime): fecha de referencia.
+
+    Returns:
+        str: nombre del mes anterior en mayúsculas (ej. "OCTUBRE").
+    """
     return MESES[ultimo_dia_mes_anterior(hoy).month - 1]
 
 
 def es_cierre(hoy: datetime, g: datetime) -> bool:
-    """Del día 1 del mes de G hasta G, inclusive (equivale a la consulta de HU01)."""
+    """Determina si la fecha actual está dentro del periodo de cierre,
+    del día 1 del mes de G hasta G, inclusive (equivale a la consulta de HU01).
+
+    Args:
+        hoy (datetime): fecha actual a evaluar.
+        g (datetime): fecha de procesamiento del bot (cierre del mes).
+
+    Returns:
+        bool: True si `hoy` está dentro de la ventana de cierre, False en
+        caso contrario.
+    """
     return g.replace(day=1) <= hoy <= g
 
 
 def en_ventana_extemporaneo(hoy: datetime, g: datetime, j: datetime) -> bool:
-    """Réplica de HU15: solo compara números de día."""
+    """Determina si la fecha actual está dentro de la ventana del reporte
+    extemporáneo, comparando solo los números de día (réplica de HU15).
+
+    Args:
+        hoy (datetime): fecha actual a evaluar.
+        g (datetime): fecha de procesamiento del bot (inicio de la ventana).
+        j (datetime): fecha del informe extemporáneo (fin de la ventana).
+
+    Returns:
+        bool: True si `hoy` está dentro de la ventana extemporánea, False en
+        caso contrario.
+    """
     return g.day < hoy.day <= j.day + 1
 
 
 def planificar_dia(hoy: datetime, fila: FilaCalendario | None) -> ParametrosReporte:
+    """Planifica el tipo de reporte y fechas del día según el calendario de cierre.
+
+    Args:
+        hoy (datetime): fecha actual de ejecución del bot.
+        fila (FilaCalendario | None): fila del calendario de cierre del mes
+            anterior; None si no hay datos.
+
+    Returns:
+        ParametrosReporte: parámetros del reporte del día (tipo CIERRE o BASE,
+        fecha a procesar y ventana extemporánea).
+
+    Raises:
+        CalendarioIncompletoError: si falta la fecha de procesamiento del bot
+            o la fecha del informe extemporáneo en el calendario.
+    """
     if fila is None or fila.fecha_procesar_bot is None:
         msg = f"Falta 'Fecha procesar BOT' para {mes_anterior(hoy)}: no se puede decidir el cierre"
         raise CalendarioIncompletoError(msg)

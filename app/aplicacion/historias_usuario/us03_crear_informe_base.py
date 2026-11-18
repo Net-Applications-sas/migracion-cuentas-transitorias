@@ -59,16 +59,16 @@ class GenerarInformeBaseUS03(HistoriaUsuario):
     # Metódo publico para la generación del informe
     @override
     def ejecutar(self) -> None:
-        """Activdades que se ejecutan en esta historia de usuario:
+        """Genera el informe base: depura el reporte de transitoria descargado,
+        descarga la información con las transacciones SE16 de SAP (corporativo
+        y salud), la almacena en la base de datos y copia el informe base a la
+        ruta de salida.
 
-        1. Limpieza de archivo reporte descargado temporalmente
-        2. Descarga de información usando las transacciones (TX) de SAP y sus diferentes tablas
-        2.1 Descarga de información en sap corporativo y sap salud
-        3. Alamacenamiento de la información en la base de datos
-        4. Lectura de tablas para consolidar información en archivo final
-        5. Aplicar nuevas reglas del informe
-        5.1 Conexión con macros precreadas Aplicar nuevas reglas del informe
-        6. Generación final de informe
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRpa: si falla la depuración o la descarga de información.
         """
         self._id_ticket = self._obtener_id_ticket()
         contexto = self._cargar_contexto()

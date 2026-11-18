@@ -52,6 +52,16 @@ class ProgramacionReporteSapUS02(HistoriaUsuario):
 
     @override
     def ejecutar(self) -> None:
+        """Genera el reporte de transitoria en SAP: obtiene la sesión SAP
+        corporativo, limpia el historial de jobs, programa el job del reporte
+        y espera su finalización para descargar el CSV a la ruta temporal.
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRpa: si falla la programación o la descarga del reporte.
+        """
         # Validar que el contexto de ejecución fue asignado por HU00/US00
         if self._contexto_app.ctx_ejecucion is None:
             raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")

@@ -45,6 +45,18 @@ class TransaccionSE16(Transaccion):
 
     @override
     def ejecutar(self) -> Path | None:
+        """Ejecuta la transacción SE16: consulta la BD, copia los resultados al
+        portapapeles, realiza la selección múltiple en SAP, exporta el CSV a la
+        ruta temporal y normaliza el archivo para el bulk insert.
+
+        Returns:
+            Path | None: ruta del archivo CSV normalizado generado, o None si
+            no hay datos para ejecutar la transacción.
+
+        Raises:
+            ErrorRpa: si falla la consulta en la base de datos o falta
+                autorización en SAP.
+        """
         hay_consulta = self._preparar_consulta()
         if not hay_consulta:
             logger.warning("No se ejecutará la transacción %s por falta de datos", self.CODIGO_TX)

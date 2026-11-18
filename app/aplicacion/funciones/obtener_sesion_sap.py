@@ -21,7 +21,18 @@ def obtener_sesion_sap(
     config: ConfiguracionApp, conexion: str, contrasena: str
 ) -> SapInteraccionesAdaptador:
     """Obtiene la sesión de SAP usando las credenciales preestablecidas en la configuración del
-    proyecto"""
+    proyecto.
+
+    Args:
+        config (ConfiguracionApp): configuración de la aplicación con las
+            credenciales y parámetros de conexión a SAP.
+        conexion (str): nombre de la conexión SAP a abrir (corporativo o salud).
+        contrasena (str): contraseña del usuario de SAP para la conexión indicada.
+
+    Returns:
+        SapInteraccionesAdaptador: adaptador listo para interactuar con la
+        sesión de SAP obtenida.
+    """
 
     @reintentar(veces=config.CANTIDAD_INTENTOS, segundos_espera=config.DELAY_BAJO)
     def _intento():

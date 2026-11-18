@@ -33,6 +33,17 @@ class ConsolidarReporteBase(HistoriaUsuario):
 
     @override
     def ejecutar(self) -> None:
+        """Consolida el reporte base: inserta las columnas adicionales, realiza
+        los lookups contra la base de datos y las hojas del insumo, normaliza
+        nombres, tipos numéricos y fechas, y genera el informe final en Excel.
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRpa: si no hay contexto previo de la HU03, falta alguna
+                columna de fecha o falla la consolidación.
+        """
         self._id_ticket = self._obtener_id_ticket()
         self._contexto_previo = self._obtener_contexto_previo()
         if not self._contexto_previo:

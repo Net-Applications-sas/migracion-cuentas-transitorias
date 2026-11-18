@@ -39,6 +39,14 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
 
     @override
     def ejecutar(self) -> None:
+        """Despliega el ambiente de ejecución: crea carpetas locales, depura
+        logs y temporales antiguos, valida el insumo Excel, obtiene o crea el
+        ticket de ejecución, determina las HUs activas y planifica los
+        parámetros del reporte del día, asignando el contexto de ejecución.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         # Carpetas locales de ejecución
         root = self._config.FOLDER_LOCAL
         temp = f"{root}\\{self._config.RUTA_TEMPORALES}"
@@ -73,6 +81,18 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         )
 
     def reporte(self, insumo: str, id_ticket: int) -> ParametrosReporte:
+        """Planifica los parámetros del reporte del día leyendo la hoja de
+        calendario del insumo (reutilizando los parámetros ya calculados si
+        existen en el contexto de ejecución).
+
+        Args:
+            insumo (str): ruta del archivo de insumos Excel.
+            id_ticket (int): identificador del ticket de ejecución actual.
+
+        Returns:
+            ParametrosReporte: parámetros del reporte del día (tipo CIERRE o
+            BASE, fecha a procesar y ventana extemporánea).
+        """
         ctx = self._contexto_app.ctx_ejecucion
         if ctx is not None and ctx.parametros_reporte is not None:
             return ctx.parametros_reporte

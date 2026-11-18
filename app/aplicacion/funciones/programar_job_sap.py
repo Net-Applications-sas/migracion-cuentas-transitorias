@@ -58,10 +58,16 @@ class ProgramadorJobSap:
 
     # Lógica de actividades principales
     def programar_job_sap(self) -> None:
-        """Programa el job dentro del aplicativo de sap para descargar el reporte de transitoria
-        1. Obtener fecha para programar el reporte
-        2. Diligenciar campos en formulario sap
-        3. Programar reporte usando fecha y hora"""
+        """Programa el job dentro del aplicativo de SAP para descargar el
+        reporte de transitoria.
+
+        Args:
+            None: no recibe argumentos (usa la configuración y el ticket con
+                los que se construyó el programador).
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         fecha_reporte = self._obtener_fecha_reporte()  # En formato dd.mm.yyy
         self._diligenciar_formulario_sap(fecha=fecha_reporte)
         self._programar_reporte()

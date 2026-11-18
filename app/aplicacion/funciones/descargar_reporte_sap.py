@@ -87,6 +87,18 @@ class DescargarReporteTransitoria:
 
     # Flujo principal para decargar el reporte de la transitoria en sap
     def descargar_reporte(self) -> str:
+        """Descarga el reporte de transitoria desde SAP: espera su generación,
+        localiza el job en el historial por fecha y hora, espera su estado
+        terminado y exporta el CSV a la ruta temporal.
+
+        Returns:
+            str: ruta local completa del archivo CSV descargado.
+
+        Raises:
+            ErrorReporteTransitoriaCancelado: si el reporte fue cancelado o se
+                agotaron los intentos de espera.
+            ErrorRpa: si no se encuentra el reporte o falla la descarga local.
+        """
         logger.info("Descargando reporte transitoria desde SAP...")
         # 1. Iniciar transacción para descargar el reporte de transitoria
         # 2. Consultar fecha de programación del reporte
