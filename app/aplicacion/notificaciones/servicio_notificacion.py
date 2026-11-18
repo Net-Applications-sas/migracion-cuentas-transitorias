@@ -32,6 +32,21 @@ class ServicioNotificacion:
         adjuntos: list[str] | None = None,
         soporte: bool = False,
     ) -> None:
+        """Envía una notificación por correo con el asunto, detalle y estado indicados.
+
+        Args:
+            asunto (str): asunto del correo.
+            detalles (str): descripción del resultado o detalle de la ejecución.
+            estado (EstadoEjecucion): estado de la ejecución (pendiente, error
+                o completado).
+            adjuntos (list[str] | None): rutas de los archivos a adjuntar
+                (por defecto None).
+            soporte (bool): si es True, el correo se envía solo al equipo de
+                soporte RPA; si es False, a negocio y soporte (por defecto False).
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         # Se calcula localmente sin mutar el estado del servicio, para que la
         # selección de destinatarios no altere las notificaciones posteriores.
         destinatarios = self._soporte if soporte else self._para

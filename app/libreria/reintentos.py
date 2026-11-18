@@ -16,7 +16,17 @@ T = TypeVar("T")
 
 def reintentar(veces: int = 3, segundos_espera: float = 2.0, excepciones: tuple = (Exception,)):
     """Reintenta la función decorada hasta `veces` intentos, esperando
-    `segundos_espera` entre cada uno, capturando solo las `excepciones` indicadas."""
+    `segundos_espera` entre cada uno, capturando solo las `excepciones` indicadas.
+
+    Args:
+        veces (int): número máximo de intentos de ejecución (por defecto 3).
+        segundos_espera (float): segundos de espera entre cada intento (por defecto 2.0).
+        excepciones (tuple): excepciones que se capturan para reintentar
+            (por defecto (Exception,)).
+
+    Returns:
+        Callable: decorador que envuelve la función con la política de reintentos.
+    """
 
     def decorator(func: Callable[..., T]) -> Callable[..., T]:
         @functools.wraps(func)

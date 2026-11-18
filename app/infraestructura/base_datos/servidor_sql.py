@@ -15,15 +15,45 @@ class _CursorAdaptador:
         self._cursor = cursor
 
     def ejecutar(self, consulta: str, parametros: tuple | None = None) -> None:
+        """Ejecuta una consulta SQL en el cursor.
+
+        Args:
+            consulta (str): sentencia SQL a ejecutar.
+            parametros (tuple | None): parámetros de la consulta; None si no
+                tiene (por defecto None).
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         self._cursor.execute(consulta, parametros or ())
 
     def obtener_todas(self) -> list[tuple]:
+        """Obtiene todas las filas resultantes de la última consulta ejecutada.
+
+        Returns:
+            list[tuple]: filas resultantes convertidas a tuplas.
+        """
         return [tuple(row) for row in self._cursor.fetchall()]  # type: ignore
 
     def cerrar(self) -> None:
+        """Cierra el cursor y libera sus recursos.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         self._cursor.close()
 
     def ejecutar_muchos(self, consulta: str, parametros: list[tuple]) -> None:
+        """Ejecuta una misma consulta con un lote de parámetros en una sola
+        ida al servidor (fast_executemany).
+
+        Args:
+            consulta (str): sentencia SQL a ejecutar para cada lote de parámetros.
+            parametros (list[tuple]): lista de tuplas de parámetros del lote.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         # fast_executemany serializa el lote completo en una sola ida al servidor
         # (por defecto pyodbc envía una ida y vuelta por fila). Se activa solo
         # durante esta operación para no alterar el comportamiento de execute().
@@ -34,12 +64,28 @@ class _CursorAdaptador:
             self._cursor.fast_executemany = False
 
     def confirmar(self) -> None:
+        """Confirma (commit) la transacción actual del cursor.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         self._cursor.commit()
 
     def revertir(self) -> None:
+        """Revierte (rollback) la transacción actual del cursor.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         self._cursor.rollback()
 
     def obtener_una(self) -> tuple | None:
+        """Obtiene la primera fila resultante de la última consulta ejecutada.
+
+        Returns:
+            tuple | None: primera fila resultante, o None si la consulta no
+            produjo filas.
+        """
         # fetchone() puede retornar None cuando la consulta no produce filas:
         # en ese caso se retorna None y no un TypeError.
         fila = self._cursor.fetchone()
@@ -83,9 +129,24 @@ class ServidorSQL(PuertoBaseDatos):
         return self._conexion
 
     def conectar(self) -> _CursorAdaptador:
+        """Obtiene un cursor de base de datos, abriendo la conexión si es necesario.
+
+        Returns:
+            _CursorAdaptador: cursor adaptado al protocolo CursorBaseDatos.
+        """
         return _CursorAdaptador(self._obtener_conexion().cursor())
 
     def seleccionar(self, consulta: str, parametros: tuple | None = None) -> list[tuple] | None:
+        """Ejecuta una consulta de selección y retorna las filas resultantes.
+
+        Args:
+            consulta (str): sentencia SQL SELECT a ejecutar.
+            parametros (tuple | None): parámetros de la consulta; None si no
+                tiene (por defecto None).
+
+        Returns:
+            list[tuple] | None: filas resultantes convertidas a tuplas.
+        """
         logger.debug("Ejecutando consulta SQL: %s", consulta)
         cursor = self.conectar()
         try:
@@ -99,6 +160,11 @@ class ServidorSQL(PuertoBaseDatos):
             cursor.cerrar()
 
     def cerrar(self) -> None:
+        """Cierra la conexión a SQL Server mantenida por el adaptador.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
         if self._conexion is not None and not self._conexion.closed:
             self._conexion.close()
             logger.info("Conexión a SQL Server cerrada correctamente")

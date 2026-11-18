@@ -24,6 +24,13 @@ class Tuberia:
         self._utilsdb = UtilidadesDB(self._config, self._base_datos)
 
     def ejecutar(self) -> int:
+        """Ejecuta las historias de usuario activas en orden, notificando el
+        inicio, los errores y el fin del proceso completo.
+
+        Returns:
+            int: código de salida del proceso (0 si todas las HUs se
+            completaron, 1 si alguna falló).
+        """
         inicio = time.time()  # Necesario para calcular el tiempo total de ejecución y registrarlo
 
         logger.info(self._config.root.logs.mensaje_inicio)

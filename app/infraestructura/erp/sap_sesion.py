@@ -41,6 +41,20 @@ class SapGuiScriptingAdapter(SapConectorPuerto):
         raise ErrorInicioSesionSAP(f"SAP Logon no arrancó después: {self._tiempo_espera}s")
 
     def login(self, credenciales: CredencialesSap) -> SesionSap:
+        """Realiza el login en SAP Logon: levanta el proceso, abre la conexión
+        indicada, diligencia los campos de credenciales y valida la barra de estado.
+
+        Args:
+            credenciales (CredencialesSap): credenciales de conexión a SAP
+                (nombre de conexión, cliente, usuario y contraseña).
+
+        Returns:
+            SesionSap: sesión activa de SAP con su PID e identificador.
+
+        Raises:
+            ErrorInicioSesionSAP: si ya existe una sesión activa, SAP Logon no
+                arrancó o la barra de estado reporta un error (MessageType=E).
+        """
         if self._id_sesion:
             raise ErrorInicioSesionSAP("Ya existe una sesión SAP activa. Cierre primero")
 
@@ -74,6 +88,18 @@ class SapGuiScriptingAdapter(SapConectorPuerto):
         return SesionSap(sesion, sesion or False, pid, self._id_sesion)
 
     def logout(self, sesion: SesionSap) -> None:
+        """Cierra la sesión de SAP activa gestionada por este adaptador.
+
+        Args:
+            sesion (SesionSap): sesión que se desea cerrar.
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorCierreSesionSAP: si no hay sesión para cerrar o la sesión
+                indicada no corresponde a la activa.
+        """
         # Obtener la sesion activa reciente
         if not sesion:
             raise ErrorCierreSesionSAP("No se encontró sesión para cerrar")

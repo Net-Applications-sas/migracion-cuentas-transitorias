@@ -22,7 +22,16 @@ class CredencialesSap:
 
 
 class SapProtocoloSesion(Protocol):
-    def findById(self, id: str) -> Any: ...
+    def findById(self, id: str) -> Any:
+        """Busca y retorna un elemento de la sesión SAP por su identificador.
+
+        Args:
+            id (str): identificador del elemento en la GUI de SAP.
+
+        Returns:
+            Any: elemento COM encontrado en la sesión de SAP.
+        """
+        ...
 
 
 @dataclass

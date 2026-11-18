@@ -27,6 +27,12 @@ from app.dominio.puertos.interfaces.us import HistoriaUsuario
 
 
 def principal() -> int:
+    """Punto de entrada principal de la aplicación: arranca el bot, construye
+    las historias de usuario y las ejecuta a través de la Tuberia.
+
+    Returns:
+        int: código de salida del proceso (0 éxito, 1 error).
+    """
     ctx: ContextoApp = ArranqueBot.arranque()
     try:
         # Historias de usuario encargadas de generar las conciliaciones y reportes finales
@@ -47,7 +53,16 @@ def principal() -> int:
 
 
 def crear_reporteria(ctx: ContextoApp, informe_extemporaneo: bool = False) -> list[HistoriaUsuario]:
-    # Crea la lista de historias de usuario encargadas de generar los reportes.
+    """Crea la lista de historias de usuario encargadas de generar los reportes.
+
+    Args:
+        ctx (ContextoApp): contexto de la aplicación con configuración y dependencias.
+        informe_extemporaneo (bool): indica si las historias se construyen para
+            la ejecución del reporte extemporáneo (por defecto False).
+
+    Returns:
+        list[HistoriaUsuario]: historias US02, US03 y US04 listas para ejecutar.
+    """
     return [
         ProgramacionReporteSapUS02(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),
         GenerarInformeBaseUS03(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),

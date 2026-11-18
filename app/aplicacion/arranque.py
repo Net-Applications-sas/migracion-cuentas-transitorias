@@ -17,6 +17,14 @@ logger = logging.getLogger(__name__)
 class ArranqueBot:
     @classmethod
     def arranque(cls) -> ContextoApp:
+        """Realiza el arranque del bot: carga la configuración raíz (.env) y la
+        de la base de datos, configura el logging y el servicio de correo, y
+        construye el contexto de la aplicación.
+
+        Returns:
+            ContextoApp: contexto de la aplicación con la configuración, la
+            conexión a base de datos y el notificador listos para usar.
+        """
         logger.info("Iniciando arranque del asistente digital")
 
         try:

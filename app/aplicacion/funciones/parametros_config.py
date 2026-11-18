@@ -31,11 +31,13 @@ class ConexionBasedatos:
         parámetros requeridos o si algún valor no se puede convertir
         al tipo declarado en `ConfiguracionApp`.
 
-        Parámetros
-        ----------
-        config_raiz : ConfiguracionRoot
-            Configuración raíz cargada desde `.env` (se inyecta como
-            campo ``root`` en el modelo).
+        Args:
+            config_raiz (ConfiguracionRoot): configuración raíz cargada desde
+                `.env` (se inyecta como campo `root` en el modelo).
+
+        Returns:
+            ConfiguracionApp: configuración de la aplicación validada y
+            convertida a los tipos declarados en el modelo.
         """
         consulta = f"SELECT nombre, valor FROM {self._db.esquema}.parametros"
         logger.info("Consultando parámetros desde el esquema %s", self._db.esquema)

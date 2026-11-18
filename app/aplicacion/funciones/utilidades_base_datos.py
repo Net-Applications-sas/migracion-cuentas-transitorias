@@ -17,6 +17,22 @@ class UtilidadesDB:
         self._db = db
 
     def actualizar_ticket(self, id_ticket: int, observaciones: str, estado: int = 0) -> None:
+        """Actualiza las observaciones (y opcionalmente el estado) de un ticket.
+
+        Args:
+            id_ticket (int): identificador del ticket a actualizar.
+            observaciones (str): observaciones que se registran en el ticket.
+            estado (int): estado final del ticket; si es 1 se valida que no
+                queden historias de usuario pendientes antes de cerrarlo
+                (por defecto 0).
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRpa: si falla la actualización o hay historias de usuario
+                pendientes al intentar completar el ticket.
+        """
         logger.info("Actualizando estado del ticket: %d", id_ticket)
         query = f"UPDATE {self._esquema}.ticket_insumo SET observaciones = ? WHERE id_ticket = ?"
 
@@ -49,7 +65,19 @@ class UtilidadesDB:
     def actualizar_fecha_reporte(self, id_ticket: int, fecha_reporte: datetime) -> None:
         """Persiste la fecha del reporte (PA_STIDA) calculada por el calendario,
         para que la programación del job en SAP use la fecha correcta y no la de
-        creación del ticket."""
+        creación del ticket.
+
+        Args:
+            id_ticket (int): identificador del ticket a actualizar.
+            fecha_reporte (datetime): fecha del reporte calculada por el
+                calendario de cierre.
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRpa: si falla la actualización de la fecha en la base de datos.
+        """
         logger.info("Actualizando fecha de reporte del ticket %d", id_ticket)
         query = f"UPDATE {self._esquema}.ticket_insumo SET fecha_reporte = ? WHERE id_ticket = ?"
 
@@ -95,6 +123,20 @@ class UtilidadesDB:
     def crear_ticket(
         self, tipo_ticket: TipoReporte = TipoReporte.BASE, fecha: datetime | None = None
     ) -> int:
+        """Crea un nuevo ticket de insumo para la máquina actual y retorna su identificador.
+
+        Args:
+            tipo_ticket (TipoReporte): tipo de reporte asociado al ticket
+                (BASE, CIERRE o EXTEMPORANEO; por defecto BASE).
+            fecha (datetime | None): fecha de reporte del ticket; si es None
+                se usa la fecha actual (por defecto None).
+
+        Returns:
+            int: identificador del ticket creado.
+
+        Raises:
+            ErrorRpa: si falla la creación del ticket o no se obtiene su Id.
+        """
         import socket
 
         nombre_maquina: str = socket.gethostname()
@@ -124,6 +166,19 @@ class UtilidadesDB:
             cursor.cerrar()
 
     def configurar_hu_por_ticket(self, id_ticket: int, historias: list[str]) -> None:
+        """Inserta en control_hu las historias de usuario asociadas a un ticket.
+
+        Args:
+            id_ticket (int): identificador del ticket al que se asocian las HUs.
+            historias (list[str]): códigos de las historias de usuario
+                (ej. ["HU02", "HU03", "HU04"]).
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRpa: si falla la inserción en la base de datos.
+        """
         logger.info("Configurando historias de usuario para el ticket %s", id_ticket)
         query = f"INSERT INTO {self._esquema}.control_hu (codigo_hu, id_ticket) VALUES (?, ?)"
         parametros = [(historia, id_ticket) for historia in historias]
@@ -140,6 +195,19 @@ class UtilidadesDB:
             cursor.cerrar()
 
     def completar_ticket(self, id_ticket: int, observaciones: str = "TICKET COMPLETADO") -> None:
+        """Marca un ticket como completado (estado = 1) con las observaciones indicadas.
+
+        Args:
+            id_ticket (int): identificador del ticket a completar.
+            observaciones (str): observaciones que se registran al completar
+                (por defecto "TICKET COMPLETADO").
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRpa: si falla la actualización del ticket.
+        """
         query = f"""
         UPDATE {self._esquema}.ticket_insumo
         SET
@@ -159,6 +227,18 @@ class UtilidadesDB:
             cursor.cerrar()
 
     def completar_historia_usuario(self, cod_hu: str, id_ticket: int) -> None:
+        """Marca una historia de usuario como completada (estado = 1) para un ticket.
+
+        Args:
+            cod_hu (str): código de la historia de usuario (ej. "HU02").
+            id_ticket (int): identificador del ticket al que pertenece la HU.
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRpa: si falla la actualización del estado de la HU.
+        """
         logger.info("Actualizando estado de la historia de usuario: %s", cod_hu)
         query = f"""UPDATE {self._esquema}.control_hu SET estado = 1 
         WHERE codigo_hu = ? AND id_ticket = ?"""
@@ -175,6 +255,19 @@ class UtilidadesDB:
             cursor.cerrar()
 
     def obtener_contexto_hu(self, cod_hu: str, id_ticket: int) -> str | None:
+        """Obtiene el contexto JSON almacenado de una historia de usuario para un ticket.
+
+        Args:
+            cod_hu (str): código de la historia de usuario (ej. "HU02").
+            id_ticket (int): identificador del ticket al que pertenece la HU.
+
+        Returns:
+            str | None: contexto JSON serializado de la HU, o None si no
+            tiene contexto registrado.
+
+        Raises:
+            ErrorRpa: si falla la consulta en la base de datos.
+        """
         query = f"""SELECT contexto FROM {self._esquema}.control_hu 
         WHERE id_ticket = ? AND codigo_hu = ?"""
 
@@ -191,6 +284,19 @@ class UtilidadesDB:
             raise ErrorRpa(msg) from exc
 
     def actualizar_contexto_hu(self, cod_hu: str, id_ticket: int, nuevo_contexto: dict) -> None:
+        """Actualiza el contexto JSON de una historia de usuario para un ticket.
+
+        Args:
+            cod_hu (str): código de la historia de usuario (ej. "HU02").
+            id_ticket (int): identificador del ticket al que pertenece la HU.
+            nuevo_contexto (dict): contexto a serializar y persistir en la BD.
+
+        Returns:
+            None: no retorna ningún valor.
+
+        Raises:
+            ErrorRpa: si falla la actualización del contexto en la base de datos.
+        """
         contexto_str = json.dumps(nuevo_contexto)
         query = f"""UPDATE {self._esquema}.control_hu SET contexto = ? 
         WHERE codigo_hu = ? AND id_ticket = ?"""
