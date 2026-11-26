@@ -10,7 +10,17 @@ from babel.dates import format_date
 from dateutil.relativedelta import relativedelta
 from holidays_co import is_holiday_date
 
+from app.dominio.entidades.contexto import ContextoApp
+
 logger = logging.getLogger(__name__)
+
+
+def obtener_id_ticket(ctx_app: ContextoApp) -> int:
+    ctx_ejecucion = ctx_app.ctx_ejecucion
+    if ctx_ejecucion is None:
+        raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
+
+    return ctx_ejecucion.id_ticket
 
 
 def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None = None) -> None:
