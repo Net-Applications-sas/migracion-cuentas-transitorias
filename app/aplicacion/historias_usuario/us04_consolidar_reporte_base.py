@@ -95,7 +95,8 @@ class ConsolidarReporteBase(HistoriaUsuario):
         return df
 
     def _normalizar_campo_usuario_creador(self, df: pd.DataFrame) -> pd.DataFrame:
-        df.loc[df["usuario_creacion"].eq("-"), "usuario_creacion"] = df["usuario_ingreso"]
+        mask = df["usuario_creacion"].isna() | df["usuario_creacion"].isin(["", "-"])
+        df.loc[mask, "usuario_creacion"] = df.loc[mask, "usuario_ingreso"]
         return df
 
     def _normalizar_tipos_numericos(self, df: pd.DataFrame) -> pd.DataFrame:
