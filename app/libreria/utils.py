@@ -3,6 +3,7 @@ import logging
 import shutil
 from datetime import date, datetime
 from pathlib import Path
+from typing import Literal
 
 import pandas as pd
 import psutil
@@ -21,6 +22,27 @@ def obtener_id_ticket(ctx_app: ContextoApp) -> int:
         raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
 
     return ctx_ejecucion.id_ticket
+
+
+def agregar_hojas(archivo: str, dfs: list[pd.DataFrame], nombres_hojas: list[str]) -> None:
+    with pd.ExcelWriter(archivo, engine="openpyxl", mode="a") as writer:
+        for df, nombre_hoja in zip(dfs, nombres_hojas, strict=True):
+            logger.info("Agregando hoja '%s' al archivo Excel '%s'", nombre_hoja, archivo)
+            df.to_excel(writer, sheet_name=nombre_hoja, index=False)
+
+
+Funcion = Literal["sum", "mean", "count"]
+
+
+def dinamica(df, filas: str, valores: str, fn: Funcion, **kwargs) -> pd.DataFrame:
+    return pd.pivot_table(
+        df,
+        index=filas,  # Filas
+        values=valores,  # Valores a resumir
+        aggfunc=fn,  # Operación: sum, mean, count, etc.
+        fill_value=0,  # Qué mostrar si no hay datos
+        **kwargs,
+    )
 
 
 def normalizacion(archivo: str, cols: list[str], mapping: dict[str, str] | None = None) -> None:
@@ -126,7 +148,7 @@ def detectar_encoding(raw: bytes) -> str:
 
 
 def leer_archivo_excel(
-    ruta: str, hoja: str, columnas: list[str] | None = None
+    ruta: str, hoja: str, columnas: list[str] | None = None, **kwargs
 ) -> pd.Series | pd.DataFrame:
     """Lee un archivo Excel y devuelve los datos de la hoja especificada como una columna o df.
     Args:
@@ -139,7 +161,7 @@ def leer_archivo_excel(
     import pandas as pd
 
     try:
-        df = pd.read_excel(ruta, sheet_name=hoja, usecols=columnas, engine="calamine")
+        df = pd.read_excel(ruta, sheet_name=hoja, usecols=columnas, engine="calamine", **kwargs)
         df = df.map(lambda columna: columna.strip() if isinstance(columna, str) else columna)
         df = df.map(
             lambda x: (
