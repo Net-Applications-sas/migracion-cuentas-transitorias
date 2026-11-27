@@ -94,6 +94,8 @@ class ConfiguracionApp(BaseModel):
     NUMERO_CUENTA: str
     TX_CARGAR_COMPENSACIONES: str
     TX_EJECUTAR_COMPNESACIONES: str
+    PREFIJO_FICHERO: str
+    FORMATO_TRANSFERENCIA: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
