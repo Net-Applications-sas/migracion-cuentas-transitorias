@@ -58,7 +58,7 @@ class ValoresCero:
 
         # Generadas por constructor
         self._ruta_temporales = Path(config.FOLDER_LOCAL) / config.RUTA_TEMPORALES
-        self._marca_temporal = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self._marca_temporal = datetime.now().strftime("%Y%m%d")
 
         # Se asignan al generar los planos
         self.ruta_estandar: Path | None = None
