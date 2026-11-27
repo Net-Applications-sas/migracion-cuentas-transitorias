@@ -26,8 +26,8 @@ CODIGO_HU_DEPURACION = "HU03"
 
 
 class HojasArchivo(StrEnum):
-    ESTANDAR = "posiciones-estandar"
-    MAS_POSICIONES = "posiciones-mas-999"
+    ESTANDAR = "valor-cero-estandar"
+    MAS_POSICIONES = "valor-cero-mas999"
 
 
 class CompensacionesValorCeroUS06(HistoriaUsuario):
@@ -73,9 +73,13 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         )
         ceros.generar_planos()  # Genera los archivos planos de compensaciones para los registros
         agregar_hojas(
-            dic_contexto_previo,
-            [ceros.posiciones_estandar, ceros.posiciones_mas999],
-            [HojasArchivo.ESTANDAR, HojasArchivo.MAS_POSICIONES],
+            archivo=ruta,
+            dfs=[df, ceros.posiciones_estandar, ceros.posiciones_mas999],
+            nombres_hojas=[
+                self._config.NOMBRE_HOJA_REPORTE_LIMPIO,
+                HojasArchivo.ESTANDAR,
+                HojasArchivo.MAS_POSICIONES,
+            ],
         )
         # Actividades principales: realizar compensaciones
         self._orquestar_compensaciones(ceros, dic_contexto_local)
