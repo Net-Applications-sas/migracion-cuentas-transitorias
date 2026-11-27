@@ -107,9 +107,8 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
             logger.info("Se han procesado los archivos: %s", procesados)
             logger.info("Actualizando el contexto de la historia de usuario %s", self.codigo_hu)
 
-            self._utilsb.actualizar_contexto_hu(
-                self.codigo_hu, self._id_ticket, {"procesados": procesados}
-            )
+            nuevo_contexto = {"procesados": procesados}  # Se actualiza el nuevo contexto procesado
+            self._utilsb.actualizar_contexto_hu(self.codigo_hu, self._id_ticket, nuevo_contexto)
             logger.info("Se ha actualizado el contexto de historia de usuario %s", self.codigo_hu)
         except Exception as exc:
             logger.error("Error al realizar el cargue de compensaciones en SAP: %s", exc)
