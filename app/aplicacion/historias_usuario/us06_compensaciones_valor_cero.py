@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from app.aplicacion.funciones.cargar_compensaciones_sap import CargarCompensacionesSAP
+from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
 from app.aplicacion.funciones.obtener_valores_cero import Columnas, ValoresCero
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
@@ -119,8 +121,14 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
             raise
 
     def _realizar_cargue_compensaciones_sap(self, archivo_plano: Path) -> None:
-        # todo: aplicar la lógica de cargue de compensaciones en SAP usando el archivo plano
-        ...
+        sap_interaccion = obtener_sesion_sap(
+            config=self._config,
+            conexion=self._config.root.sap.conexion_corporativo,
+            contrasena=self._config.root.sap.contrasena_corporativo,
+        )
+        cargar_compensaciones = CargarCompensacionesSAP(sap=sap_interaccion)
+        # Metódo principal que se encarga de realizar el cargue y compensa dentro de SAP
+        cargar_compensaciones.cargar_compensacion(ruta=str(archivo_plano))
 
     def _obtener_valores_cero(self, df_valores: pd.DataFrame) -> list[str]:
         """Retorna los documentos cuyos importes suman valor 0.
