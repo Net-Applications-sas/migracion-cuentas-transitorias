@@ -25,8 +25,12 @@ def obtener_id_ticket(ctx_app: ContextoApp) -> int:
 
 
 def agregar_hojas(archivo: str, dfs: list[pd.DataFrame], nombres_hojas: list[str]) -> None:
-    with pd.ExcelWriter(archivo, engine="openpyxl", mode="a") as writer:
+    with pd.ExcelWriter(archivo, engine="xlsxwriter") as writer:
         for df, nombre_hoja in zip(dfs, nombres_hojas, strict=True):
+            if df.empty:
+                logger.warning("El DataFrame para la hoja '%s' está vacío, se omite", nombre_hoja)
+                continue
+
             logger.info("Agregando hoja '%s' al archivo Excel '%s'", nombre_hoja, archivo)
             df.to_excel(writer, sheet_name=nombre_hoja, index=False)
 
