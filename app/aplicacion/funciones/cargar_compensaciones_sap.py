@@ -21,6 +21,7 @@ class CamposSAP(StrEnum):
     FICHERO_DESTINO = "wnd[1]/usr/txtRCGFILETR-FTAPPL"
     FORMATO_TRANSFERENCIA = "wnd[1]/usr/ctxtRCGFILETR-FTFTYPE"
     BOTON_GUARDAR = "wnd[1]/tbar[0]/btn[14]"
+    CHECK_SOBRE_ESCRIBIR = "wnd[1]/usr/chkRCGFILETR-IEFOW"
 
 
 class CargarCompensacionesSAP:
