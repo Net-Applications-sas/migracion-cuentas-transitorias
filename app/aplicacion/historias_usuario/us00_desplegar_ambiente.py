@@ -30,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 class DespliegueAmbienteUS00(HistoriaUsuario):
     codigo_hu = "HU00"
-    formato = "%Y-%m-%d %H:%M:%S"
+    formato = "%Y-%d-%m %H:%M:%S"
 
     def __init__(self, config: ConfiguracionApp, db: PuertoBaseDatos, ctx: ContextoApp) -> None:
         self._config, self._db = config, db
