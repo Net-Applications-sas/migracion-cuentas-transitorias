@@ -11,6 +11,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from app.aplicacion.funciones.cargar_compensaciones_sap import CargarCompensacionesSAP
+from app.aplicacion.funciones.obtener_sesion_sap import obtener_sesion_sap
 from app.aplicacion.funciones.obtener_valores_cero import Columnas, ValoresCero
 from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
@@ -90,6 +92,13 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         # Las rutas se guardan como texto para poder compararlas y serializarlas en el contexto.
         procesados: list[str] = contexto.get("procesados", [])
 
+        sap_interaccion = obtener_sesion_sap(
+            config=self._config,
+            conexion=self._config.root.sap.conexion_corporativo,
+            contrasena=self._config.root.sap.contrasena_corporativo,
+        )
+        cargar_compensaciones = CargarCompensacionesSAP(sap=sap_interaccion, config=self._config)
+
         @reintentar(veces=self._config.CANTIDAD_INTENTOS, segundos_espera=self._config.DELAY_BAJO)
         def _intento() -> list[str]:
             for ruta in (valores_cero.ruta_estandar, valores_cero.ruta_mas999):
@@ -101,7 +110,7 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
                     logger.info("El archivo de compensaciones ya fue procesado: %s", ruta)
                     continue
 
-                self._realizar_cargue_compensaciones_sap(ruta)
+                cargar_compensaciones.cargar_compensacion(ruta=str(ruta))
                 procesados.append(str(ruta))
 
             return procesados
@@ -117,10 +126,6 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         except Exception as exc:
             logger.error("Error al realizar el cargue de compensaciones en SAP: %s", exc)
             raise
-
-    def _realizar_cargue_compensaciones_sap(self, archivo_plano: Path) -> None:
-        # todo: aplicar la lógica de cargue de compensaciones en SAP usando el archivo plano
-        ...
 
     def _obtener_valores_cero(self, df_valores: pd.DataFrame) -> list[str]:
         """Retorna los documentos cuyos importes suman valor 0.
