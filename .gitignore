@@ -10,3 +10,9 @@ wheels/
 .venv
 .env
 logs/
+
+# Artefactos del lanzador (tarea programada)
+Audit/
+Temp/
+consola_CuentasTransitorias.log
+CuentasTransitorias.lock
