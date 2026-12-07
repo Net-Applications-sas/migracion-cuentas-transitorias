@@ -105,7 +105,6 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
             engine="calamine",
             skiprows=1,
             usecols=self._config.COLS_REPORTES,
-            dtype=str,
         )
         fila = df[df["MESES"] == mes].iloc[0]
         fila_reporte = FilaCalendario(
