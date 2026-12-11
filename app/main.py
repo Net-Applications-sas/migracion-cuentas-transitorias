@@ -36,13 +36,13 @@ def principal() -> int:
     ctx: ContextoApp = ArranqueBot.arranque()
     try:
         # Historias de usuario encargadas de generar las conciliaciones y reportes finales
-        conciliaciones: list[HistoriaUsuario] = []
+        compensaciones: list[HistoriaUsuario] = []
 
         historias_usuario: list[HistoriaUsuario] = [
             DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
             CargueInsumosDBUS01(ctx=ctx, config=ctx.configuracion, db=ctx.basedatos),
             *crear_reporteria(ctx=ctx),
-            *conciliaciones,
+            *compensaciones,
             ReporteExtemporaneoUS05(ctx, crear_reporteria(ctx, informe_extemporaneo=True)),
         ]
         tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
