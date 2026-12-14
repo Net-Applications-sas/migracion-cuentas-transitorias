@@ -21,6 +21,12 @@ from app.aplicacion.historias_usuario.us02_generar_reporte_transitoria import (
 from app.aplicacion.historias_usuario.us03_crear_informe_base import GenerarInformeBaseUS03
 from app.aplicacion.historias_usuario.us04_consolidar_reporte_base import ConsolidarReporteBaseUS04
 from app.aplicacion.historias_usuario.us05_reporte_extemporaneo import ReporteExtemporaneoUS05
+from app.aplicacion.historias_usuario.us06_compensaciones_valor_cero import (
+    CompensacionesValorCeroUS06,
+)
+from app.aplicacion.historias_usuario.us07_compensaciones_parciales import (
+    CompensacionesParcialesUS07,
+)
 from app.aplicacion.tuberia import Tuberia
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
@@ -36,13 +42,16 @@ def principal() -> int:
     ctx: ContextoApp = ArranqueBot.arranque()
     try:
         # Historias de usuario encargadas de generar las conciliaciones y reportes finales
-        compensaciones: list[HistoriaUsuario] = []
+        compensaciones: list[HistoriaUsuario] = [
+            CompensacionesValorCeroUS06(ctx_app=ctx),
+            CompensacionesParcialesUS07(ctx_app=ctx),
+        ]
 
         historias_usuario: list[HistoriaUsuario] = [
             DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
             CargueInsumosDBUS01(ctx=ctx, config=ctx.configuracion, db=ctx.basedatos),
             *crear_reporteria(ctx=ctx),
-            *compensaciones,
+            *compensaciones,  # Lista de historias de usuario encargadas de generar compensaciones
             ReporteExtemporaneoUS05(ctx, crear_reporteria(ctx, informe_extemporaneo=True)),
         ]
         tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
