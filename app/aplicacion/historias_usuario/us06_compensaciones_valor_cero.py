@@ -17,7 +17,6 @@ from app.aplicacion.funciones.utilidades_base_datos import UtilidadesDB
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
 from app.libreria.reintentos import reintentar
-from app.libreria.utils import obtener_id_ticket
 
 logger = getLogger(__name__)
 
@@ -33,9 +32,8 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         self._db, self._config = ctx_app.basedatos, ctx_app.configuracion
         self._esquema = ctx_app.configuracion.root.base_datos.esquema
         self._utilsb = UtilidadesDB(self._config, self._db)
-        self._id_ticket = obtener_id_ticket(ctx_app)
-        self.contexto_local: dict[str, Any] = json.loads(self.get_contexto_local())
         self._notificador = ctx_app.notificador
+        self._ctx_app = ctx_app
 
         # Generadas por constructor
         self._ruta_temporales = Path(self._config.FOLDER_LOCAL) / self._config.RUTA_TEMPORALES
@@ -57,6 +55,9 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         return self._ruta_temporales / f"compensaciones_mas_{self._marca_temporal}.txt"
 
     def ejecutar(self) -> None:
+        self._id_ticket = self._obtener_id_ticket(self._ctx_app)
+        self.contexto_local = json.loads(self.get_contexto_local())
+
         planos = self._planos_generados()
         if planos is None:
             planos = self._generar_planos()
@@ -67,6 +68,13 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
 
         # Actividades principales: realizar compensaciones
         self._orquestar_compensaciones(planos)
+
+    def _obtener_id_ticket(self, ctx_app: ContextoApp) -> int:
+        ctx_ejecucion = ctx_app.ctx_ejecucion
+        if ctx_ejecucion is None:
+            raise ValueError("No se encontró el contexto de ejecución para el ticket especificado")
+
+        return ctx_ejecucion.id_ticket
 
     def _planos_generados(self) -> list[Path] | None:
         if not self.contexto_local.setdefault("generacion_completa", False):
