@@ -96,6 +96,9 @@ class ConfiguracionApp(BaseModel):
     TX_EJECUTAR_COMPNESACIONES: str
     PREFIJO_FICHERO: str
     FORMATO_TRANSFERENCIA: str
+    CANTIDAD_INTENTOS_COMPENSACIONES: int
+    MSG_COMPENSACIONES: str
+    ASUNTO_COMPENSACIONES: str
     ### Fin configuración de parametros para casting desde la base de datos ##
 
     @model_validator(mode="before")
