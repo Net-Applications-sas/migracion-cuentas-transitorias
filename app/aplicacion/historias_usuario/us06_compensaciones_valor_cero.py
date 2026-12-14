@@ -35,6 +35,7 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         self._utilsb = UtilidadesDB(self._config, self._db)
         self._id_ticket = obtener_id_ticket(ctx_app)
         self.contexto_local: dict[str, Any] = json.loads(self.get_contexto_local())
+        self._notificador = ctx_app.notificador
 
         # Generadas por constructor
         self._ruta_temporales = Path(self._config.FOLDER_LOCAL) / self._config.RUTA_TEMPORALES
@@ -107,16 +108,17 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         # Las rutas se guardan como texto para poder compararlas y serializarlas en el contexto.
         planos_procesados: list[str] = self.contexto_local.setdefault("planos", [])
 
-        sap_interaccion = obtener_sesion_sap(
-            config=self._config,
-            conexion=self._config.root.sap.conexion_corporativo,
-            contrasena=self._config.root.sap.contrasena_corporativo,
-        )
-        cargar = CargarCompensacionesSAP(sap=sap_interaccion, config=self._config)
-        ejecutar = EjecutarCompensaciones(sap=sap_interaccion, config=self._config)
-
         @reintentar(veces=self._config.CANTIDAD_INTENTOS, segundos_espera=self._config.DELAY_BAJO)
         def _intento() -> list[str]:
+            # Por cada reintento se debe crear una nueva sesión SAP, la anterior puede expirar.
+            sap_interaccion = obtener_sesion_sap(
+                config=self._config,
+                conexion=self._config.root.sap.conexion_corporativo,
+                contrasena=self._config.root.sap.contrasena_corporativo,
+            )
+            cargar = CargarCompensacionesSAP(sap=sap_interaccion, config=self._config)
+            ejecutar = EjecutarCompensaciones(sap=sap_interaccion, config=self._config)
+
             for ruta in planos:
                 if ruta is None or not ruta.exists():
                     logger.warning("No se encontró el archivo de compensaciones: %s", ruta)
@@ -131,20 +133,45 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
 
                 # Carga el archivo en SAP
                 cargar.cargar_compensacion(str(ruta), ruta_destino=str(ruta_sap))
-                ejecutar.ejecutar_compensacion(ruta_sap=str(ruta_sap))
+                resultado = ejecutar.ejecutar_compensacion(ruta_sap=str(ruta_sap))
                 planos_procesados.append(ruta_sap)
+                self.contexto_local.update({"planos": planos_procesados})
+                self._actualizar_contexto_local()  # Actualiza el contexto en la base de datos
+                # Se realiza una notificación por cada resultado obtenido de las compensaciones
+                self._notificar_resultados(resultados=resultado)
 
             return planos_procesados
 
         try:
             logger.info("Procesando archivos de compensaciones: %s", planos_procesados)
             planos_procesados = _intento()  # Se realiza el cargue de compensaciones en SAP
-            self.contexto_local.update({"planos": planos_procesados})  # Actualiza el contexto local
-            self._actualizar_contexto_local()  # Actualiza el contexto en la base de datos
             logger.info("Archivos de compensaciones procesados: %s", planos_procesados)
         except Exception as exc:
             logger.error("Error al realizar el cargue de compensaciones en SAP: %s", exc)
             raise
+
+    def _notificar_resultados(self, resultados: dict) -> None:
+        errores = resultados.get("errores", "")
+        registros = resultados.get("registros", "")
+        ruta_reporte_generado = resultados.get("archivo", "")
+
+        try:
+            logger.info("Notificando resultados de la ejecución de compensaciones: %s", resultados)
+            self._notificador.notificar(
+                asunto=self._config.ASUNTO_COMPENSACIONES,
+                detalles=(
+                    self._config.MSG_COMPENSACIONES.format(
+                        errores=errores, registros=registros, ruta_reporte=ruta_reporte_generado
+                    )
+                ),
+                estado="pendiente",
+                adjuntos=[r for r in (ruta_reporte_generado,) if r and Path(r).exists()],
+            )
+            logger.info("Notificación resultados de ejecución compensaciones enviada correctamente")
+        except Exception as exc:
+            # Si la notificación falla, no se interrumpe la ejecución de la historia de usuario
+            msg = f"Error al notificar los resultados de la ejecución de compensaciones: {exc}"
+            logger.error(msg)
 
     def _actualizar_contexto_local(self) -> None:
         """Actualiza el contexto local de la historia de usuario con los datos actuales."""
