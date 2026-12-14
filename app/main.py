@@ -19,7 +19,7 @@ from app.aplicacion.historias_usuario.us02_generar_reporte_transitoria import (
     ProgramacionReporteSapUS02,
 )
 from app.aplicacion.historias_usuario.us03_crear_informe_base import GenerarInformeBaseUS03
-from app.aplicacion.historias_usuario.us04_consolidar_reporte_base import ConsolidarReporteBase
+from app.aplicacion.historias_usuario.us04_consolidar_reporte_base import ConsolidarReporteBaseUS04
 from app.aplicacion.historias_usuario.us05_reporte_extemporaneo import ReporteExtemporaneoUS05
 from app.aplicacion.tuberia import Tuberia
 from app.dominio.entidades.contexto import ContextoApp
@@ -66,7 +66,7 @@ def crear_reporteria(ctx: ContextoApp, informe_extemporaneo: bool = False) -> li
     return [
         ProgramacionReporteSapUS02(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),
         GenerarInformeBaseUS03(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),
-        ConsolidarReporteBase(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),
+        ConsolidarReporteBaseUS04(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),
     ]
 
 
