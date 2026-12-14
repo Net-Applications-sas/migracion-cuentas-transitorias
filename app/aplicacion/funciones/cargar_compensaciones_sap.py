@@ -61,6 +61,7 @@ class CargarCompensacionesSAP:
         self._sap.llenar_campo(CamposSAP.FICHERO_FUENTE, ruta)
         self._sap.llenar_campo(CamposSAP.FICHERO_DESTINO, ruta_destino)
         self._sap.llenar_campo(CamposSAP.FORMATO_TRANSFERENCIA, self._config.FORMATO_TRANSFERENCIA)
+        self._sap.check_opcion(CamposSAP.CHECK_SOBRE_ESCRIBIR)  # Marca la opción de sobreescribir
         self._sap.clic(CamposSAP.BOTON_GUARDAR)  # Guarda el archivo en SAP
 
     def _validar_cargue_compensaciones(self) -> None:
