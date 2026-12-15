@@ -110,7 +110,7 @@ class EjecutarCompensaciones:
             self._sap.clic(CamposSAP.ACTUALIZAR)  # Refresca la tabla para validar nuevamente
             logger.info("Compensaciones no finalizadas actualmente, se procede a esperar")
             logger.info("Esperando %s segundos antes del siguiente", self._config.DELAY_BAJO)
-            sleep(self._config.DELAY_BAJO)
+            sleep(self._config.DELAY_ALTO)
         else:
             msg = "No se logró finalizar la ejecución de compensaciones en SAP"
             logger.error(msg)
