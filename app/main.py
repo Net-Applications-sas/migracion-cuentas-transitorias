@@ -51,8 +51,8 @@ def principal() -> int:
             DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
             CargueInsumosDBUS01(ctx=ctx, config=ctx.configuracion, db=ctx.basedatos),
             *crear_reporteria(ctx=ctx),
-            *compensaciones,  # Lista de historias de usuario encargadas de generar compensaciones
             ReporteExtemporaneoUS05(ctx, crear_reporteria(ctx, informe_extemporaneo=True)),
+            *compensaciones,  # Lista de historias de usuario encargadas de generar compensaciones
         ]
         tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
         return tuberia.ejecutar()  # Punto de partida para la ejecución | PIPELINE inicial
