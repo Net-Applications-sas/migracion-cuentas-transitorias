@@ -40,22 +40,22 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         self._marca_temporal = datetime.now().strftime("%d%m%Y")
 
     def get_contexto_previo(self) -> str:
-        return self._utilsb.obtener_contexto_hu(CODIGO_HU_DEPURACION, self._id_ticket) or "{}"
+        return self._utilsb.obtener_contexto_hu(CODIGO_HU_DEPURACION, self.id_ticket) or "{}"
 
     def get_contexto_local(self) -> str:
-        ctx = self._utilsb.obtener_contexto_hu(self.codigo_hu, self._id_ticket)
+        ctx = self._utilsb.obtener_contexto_hu(self.codigo_hu, self.id_ticket)
         return ctx or "{}"
 
     @property
     def ruta_estandar(self) -> Path:
-        return self._ruta_temporales / f"compensaciones_{self._marca_temporal}.txt"
+        return self._ruta_temporales / f"compensaciones-{self._marca_temporal}.txt"
 
     @property
     def ruta_posiciones(self) -> Path:
-        return self._ruta_temporales / f"compensaciones_mas_{self._marca_temporal}.txt"
+        return self._ruta_temporales / f"compensaciones-mas-posiciones-{self._marca_temporal}.txt"
 
     def ejecutar(self) -> None:
-        self._id_ticket = self._obtener_id_ticket(self._ctx_app)
+        self.id_ticket = self._obtener_id_ticket(self._ctx_app)
         self.contexto_local = json.loads(self.get_contexto_local())
 
         planos = self._planos_generados()
@@ -185,7 +185,7 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         """Actualiza el contexto local de la historia de usuario con los datos actuales."""
         self._utilsb.actualizar_contexto_hu(
             cod_hu=self.codigo_hu,
-            id_ticket=self._id_ticket,
+            id_ticket=self.id_ticket,
             nuevo_contexto=self.contexto_local,
         )
 
