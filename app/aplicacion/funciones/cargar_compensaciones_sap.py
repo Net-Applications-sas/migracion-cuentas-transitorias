@@ -32,7 +32,7 @@ class CargarCompensacionesSAP:
         """Carga los archivos planos de compensaciones en SAP y monitorea el proceso."""
 
         @reintentar(veces=self._config.CANTIDAD_INTENTOS, segundos_espera=self._config.DELAY_MEDIO)
-        def _reintentar() -> None:
+        def intentar() -> None:
             self._iniciar_transaccion_cargue_fichero()  # Solo carga el fichero plano en ruta de SAP
             self._cargar_archivo_plano(ruta, ruta_destino)
             self._validar_cargue_compensaciones()  # Confirmar el cargue de compensaciones en SAP
@@ -40,7 +40,7 @@ class CargarCompensacionesSAP:
 
         try:
             logger.info("Iniciando el proceso de cargue de compensaciones en SAP")
-            _reintentar()
+            intentar()
             logger.info("El proceso de cargue de compensaciones en SAP ha terminado")
         except ErrorRpa as e:
             msg = f"Error al iniciar la transacción de cargue de compensaciones en SAP: {e}"

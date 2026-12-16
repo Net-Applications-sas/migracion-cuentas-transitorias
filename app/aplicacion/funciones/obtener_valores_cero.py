@@ -3,7 +3,6 @@ Funciones para obtener los valores cero de un dataframe.
 Objetivo: Identificar y procesar los registros que tienen un valor de importe igual a cero.
 """
 
-from collections.abc import Generator
 from enum import StrEnum
 from logging import getLogger
 from pathlib import Path
@@ -11,21 +10,18 @@ from pathlib import Path
 import pandas as pd
 
 from app.dominio.configuracion import ConfiguracionApp
+from app.libreria.excepciones import ErrorRpa
 from app.libreria.utils import agregar_hojas, dinamica, leer_archivo_excel
 
 logger = getLogger(__name__)
 
 # Cantidad máxima de posiciones que admite un documento en el cargue estándar
 MAX_POSICIONES_ESTANDAR = 999
-
-
-class HojasArchivo(StrEnum):
-    ESTANDAR = "valor-cero-estandar"
-    MAS_POSICIONES = "valor-cero-mas999"
+NOMBRE_HOJA_VALORES_CERO = "valores-cero"
+NUMERO_LOTE = "NUMERO DE LOTE"
 
 
 class Plantilla(StrEnum):
-    NUMERO_LOTE = "NUMERO DE LOTE"
     ID_PROCESO = "ID PROCESO"
     NO_DOCUMENTO = "No. DOCUMENTO"
     CUENTA1 = "CUENTA1"
@@ -60,69 +56,42 @@ class ValoresCero:
 
     def __init__(self, ruta_archivo: str, config: ConfiguracionApp) -> None:
         self._ruta_archivo, self._config = ruta_archivo, config
-        self._df = self._obtener_dataframe()  # Lee el archivo y filtra los registros que suman 0
 
-        # Se asignan al generar los planos
-        self._tabla_posiciones = self.tabla_cantidad_posiciones()  # Atributos compuestos
-
-    def tabla_cantidad_posiciones(self) -> pd.DataFrame:
-        """Retorna la cantidad de posiciones que tiene cada documento."""
-        return dinamica(
-            self._df,
-            filas=Columnas.DOC_COMPR,
-            valores=Columnas.NO_DOCUMENTO,
-            fn="count",
-        )
-
-    def generar_planos(self, procesados: list[str], rutas: tuple[Path, ...]) -> Generator[str]:
+    def generar_planos(self, ruta: Path) -> None:
         """Genera los archivos planos de compensaciones para los registros que suman valor 0.
 
         Los archivos se generan en la ruta temporal; si un grupo no tiene registros,
         su archivo no se crea.
         """
-        actualizar_hojas = False
-        for ruta in rutas:
-            if str(ruta) in procesados and ruta.exists():
-                logger.info("El archivo plano de compensaciones ya fue generado: %s", ruta)
-                continue
+        df_original = self.dataframe(self._ruta_archivo, self._config.NOMBRE_HOJA_REPORTE_LIMPIO)
+        valores_cero = self.get_dataframe_valores_cero(df_original)  # Atributos compuestos
+        valores_cero_llaves = self.construir_lotes(df=valores_cero)
 
-            df = self.construir_llaves(supera_posiciones=ruta == rutas[1])
-            if df.empty:
-                logger.warning("No se generó el dataframe de compensaciones: %s (df vacio)", ruta)
-                continue
+        if valores_cero_llaves.empty:
+            msg = f"No se generó el dataframe de compensaciones: {ruta} (df vacio)"
+            logger.warning(msg)
+            raise ErrorRpa(msg)
 
-            actualizar_hojas = True
-            df.to_csv(ruta, sep="\t", index=False, header=False, lineterminator="\n")
-            logger.info("Archivo de compensaciones generado: %s", ruta)
-            yield str(ruta)
+        plantilla = self.aplicar_plantila(df=valores_cero_llaves)
+        plantilla.to_csv(ruta, sep="\t", index=False, header=False, lineterminator="\n")
 
-        if actualizar_hojas:
-            self._actualizar_hojas_documento_original()  # Agrega las hojas al archivo original
-
-    def _actualizar_hojas_documento_original(self) -> None:
+        # Actualizar las hojas del archivo original con los registros originales y los que suman 0
         agregar_hojas(
             archivo=self._ruta_archivo,
-            dfs=[self._df, self.posiciones_estandar, self.posiciones_mas],
+            dfs=[df_original, valores_cero_llaves],
             nombres_hojas=[
                 self._config.NOMBRE_HOJA_REPORTE_LIMPIO,
-                HojasArchivo.ESTANDAR,
-                HojasArchivo.MAS_POSICIONES,
+                NOMBRE_HOJA_VALORES_CERO,
             ],
         )
+        logger.info("Archivo compensaciones generado correctamente en la siguiente ruta: %s", ruta)
 
-    def _obtener_valores_cero(self, df_valores: pd.DataFrame) -> list[str]:
-        """Retorna los documentos cuyos importes suman valor 0.
-
-        No modifica el dataframe recibido, ya que se puede necesitar el original.
-        """
-        suma = dinamica(df_valores, filas=Columnas.DOC_COMPR, valores=Columnas.IMPORTE_ML, fn="sum")
-        return suma[suma[Columnas.IMPORTE_ML] == 0].index.to_list()
-
-    def _obtener_dataframe(self) -> pd.DataFrame:
+    @staticmethod
+    def dataframe(ruta: str, hoja: str) -> pd.DataFrame:
         # Leer el archivo principal con toda la informacion original
         df = leer_archivo_excel(
-            self._ruta_archivo,
-            self._config.NOMBRE_HOJA_REPORTE_LIMPIO,
+            ruta,
+            hoja,
             dtype={
                 Columnas.DOC_COMPR: str,
                 Columnas.LIB_MAYOR: str,
@@ -132,24 +101,41 @@ class ValoresCero:
         if isinstance(df, pd.Series):
             df = df.to_frame()
 
-        ceros = self._obtener_valores_cero(df.loc[:, [Columnas.DOC_COMPR, Columnas.IMPORTE_ML]])
+        return df  # Retorna el dataframe original con toda la información
+
+    @staticmethod
+    def get_dataframe_valores_cero(df: pd.DataFrame) -> pd.DataFrame:
+        """Retorna un dataframe con los registros que suman valor 0."""
+        ceros = ValoresCero.valores_cero(df.loc[:, [Columnas.DOC_COMPR, Columnas.IMPORTE_ML]])
         return df[df[Columnas.DOC_COMPR].isin(ceros)]
 
-    def construir_llaves(self, supera_posiciones: bool = False) -> pd.DataFrame:
-        """Construye las columnas de la plantilla de compensaciones a partir de los registros.
+    @staticmethod
+    def valores_cero(df_valores: pd.DataFrame) -> list[str]:
+        """Retorna los documentos cuyos importes suman valor 0.
 
-        Args:
-            df: registros a compensar.
-            mas999: si es True, el lote se arma con el centro de beneficio en lugar del documento.
-
-        Returns:
-            DataFrame con las columnas de la plantilla, en su orden.
+        No modifica el dataframe recibido, ya que se puede necesitar el original.
         """
-        # No modificar el dataframe recibido (evita SettingWithCopyWarning)
-        df = self._df.copy()
+        suma = dinamica(df_valores, filas=Columnas.DOC_COMPR, valores=Columnas.IMPORTE_ML, fn="sum")
+        return suma[suma[Columnas.IMPORTE_ML] == 0].index.to_list()
+
+    def construir_lotes(self, df: pd.DataFrame) -> pd.DataFrame:
+        """Construye los lotes de compensaciones para los registros que suman valor 0."""
+        columnas_a_eliminar = ["RECUENTO", "TotalImporteEnML"]
+
+        df = df.copy()  # El dataframe que recibe es el que tiene todo en valor 0
+        df["RECUENTO"] = df.groupby(Columnas.DOC_COMPR)[Columnas.DOC_COMPR].transform("size")
+        df["SUPERA_POSICIONES"] = df["RECUENTO"] > MAX_POSICIONES_ESTANDAR
+        llave = df[Columnas.CENTRO_BENEFICIO].where(df["SUPERA_POSICIONES"], df[Columnas.DOC_COMPR])
+        df[NUMERO_LOTE] = df[Columnas.LIB_MAYOR].astype(str) + llave.astype(str)
+
+        df["SUPERA_POSICIONES"] = df["SUPERA_POSICIONES"].map({True: "SI", False: "NO"})  # Mapping
+        df.drop(columns=columnas_a_eliminar, inplace=True, errors="ignore")  # Columnas auxiliares
+
+        return df
+
+    def aplicar_plantila(self, df: pd.DataFrame) -> pd.DataFrame:
+        df = df.copy()  # Crea un copia del dataframe para no modificar el original
         df[COLUMNAS_PLANTILLA] = None
-        columna_lote = Columnas.CENTRO_BENEFICIO if supera_posiciones else Columnas.DOC_COMPR
-        df[Plantilla.NUMERO_LOTE] = df[Columnas.LIB_MAYOR] + df[columna_lote]
         df[Plantilla.ID_PROCESO] = self._config.ID_PROCESO
         df[Plantilla.NO_DOCUMENTO] = df[Columnas.NO_DOCUMENTO]
         df[Plantilla.EJERCICIO] = df[Columnas.ANO]
@@ -157,24 +143,4 @@ class ValoresCero:
         df[Plantilla.CUENTA] = self._config.NUMERO_CUENTA
         df[Plantilla.MONEDA] = self._config.MONEDA_PLANTILLA
 
-        return df[COLUMNAS_PLANTILLA]
-
-    @property
-    def posiciones_estandar(self) -> pd.DataFrame:
-        """Retorna un dataframe con los registros que tienen 999 o menos posiciones"""
-        return self._filtrar_por_posiciones()
-
-    @property
-    def posiciones_mas(self) -> pd.DataFrame:
-        """Retorna un dataframe con los registros que tienen más de 999 posiciones"""
-        return self._filtrar_por_posiciones(mas_posiciones=True)
-
-    def _filtrar_por_posiciones(self, mas_posiciones: bool = False) -> pd.DataFrame:
-        cantidad = self._tabla_posiciones[Columnas.NO_DOCUMENTO]
-        mask = (
-            cantidad > MAX_POSICIONES_ESTANDAR
-            if mas_posiciones
-            else cantidad <= MAX_POSICIONES_ESTANDAR
-        )
-        documentos = mask[mask].index
-        return self._df[self._df[Columnas.DOC_COMPR].isin(documentos)]
+        return df[[NUMERO_LOTE] + COLUMNAS_PLANTILLA]  # Se agrega columna número de lote la inicio
