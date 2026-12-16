@@ -24,9 +24,6 @@ from app.aplicacion.historias_usuario.us05_reporte_extemporaneo import ReporteEx
 from app.aplicacion.historias_usuario.us06_compensaciones_valor_cero import (
     CompensacionesValorCeroUS06,
 )
-from app.aplicacion.historias_usuario.us07_compensaciones_parciales import (
-    CompensacionesParcialesUS07,
-)
 from app.aplicacion.tuberia import Tuberia
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
@@ -42,10 +39,7 @@ def principal() -> int:
     ctx: ContextoApp = ArranqueBot.arranque()
     try:
         # Historias de usuario encargadas de generar las conciliaciones y reportes finales
-        compensaciones: list[HistoriaUsuario] = [
-            CompensacionesValorCeroUS06(ctx_app=ctx),
-            CompensacionesParcialesUS07(ctx_app=ctx),
-        ]
+        compensaciones: list[HistoriaUsuario] = [CompensacionesValorCeroUS06(ctx_app=ctx)]
 
         historias_usuario: list[HistoriaUsuario] = [
             DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
