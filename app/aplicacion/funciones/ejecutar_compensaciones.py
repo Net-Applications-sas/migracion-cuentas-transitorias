@@ -126,6 +126,7 @@ class EjecutarCompensaciones:
         # Generación de datos para guardar el reporte localmente
         ruta = Path(self._config.FOLDER_LOCAL) / self._config.RUTA_TEMPORALES
         nombre = f"{Path(ruta_sap).stem}.csv"
+
         self._sap.activar_elemento_tabla(CamposSAP.TABLA_COMPENSACIONES_2, CamposSAP.CAMPO_MENSAJES)
         self._sap.doble_clic_tabla(CamposSAP.TABLA_COMPENSACIONES_2)
         self._sap.boton_barra_herramientas(
