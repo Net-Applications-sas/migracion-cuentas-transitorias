@@ -19,6 +19,19 @@ MESES = [
 ]
 
 
+def es_ultimo_dia_mes(fecha: datetime) -> bool:
+    """Determina si la fecha indicada es el último día del mes.
+
+    Args:
+        fecha (datetime): fecha a evaluar.
+
+    Returns:
+        bool: True si `fecha` es el último día del mes, False en caso contrario.
+    """
+    primero = (fecha.replace(day=1) + timedelta(days=32)).replace(day=1) - timedelta(days=1)
+    return fecha.date() == primero.date()
+
+
 def mes_actual(hoy: datetime) -> str:
     """Obtiene el nombre del mes actual según la fecha indicada."""
     return MESES[hoy.month - 1]
