@@ -3,6 +3,7 @@ Funciones para obtener los valores cero de un dataframe.
 Objetivo: Identificar y procesar los registros que tienen un valor de importe igual a cero.
 """
 
+from datetime import datetime
 from enum import StrEnum
 from logging import getLogger
 from pathlib import Path
@@ -10,6 +11,7 @@ from pathlib import Path
 import pandas as pd
 
 from app.dominio.configuracion import ConfiguracionApp
+from app.dominio.services.fechas_reporte import es_ultimo_dia_mes
 from app.libreria.excepciones import ErrorRpa
 from app.libreria.utils import agregar_hojas, dinamica, leer_archivo_excel
 
@@ -142,5 +144,11 @@ class ValoresCero:
         df[Plantilla.NUMERO_APUNTE_CONTABLE] = df[Columnas.ITEM]
         df[Plantilla.CUENTA] = self._config.NUMERO_CUENTA
         df[Plantilla.MONEDA] = self._config.MONEDA_PLANTILLA
+
+        # Validar si el día de ejecución es mayor es el último dia del mes
+        # El formato de la fecha tiene que ser dd.MM.yyyy para que SAP lo acepte
+        if es_ultimo_dia_mes(datetime.now()):
+            df[Plantilla.FECHA_DOCUMENTO] = datetime.now().strftime("%d.%m.%Y")
+            df[Plantilla.FECHA_CONTABILIDAD] = datetime.now().strftime("%d.%m.%Y")
 
         return df[[NUMERO_LOTE] + COLUMNAS_PLANTILLA]  # Se agrega columna número de lote la inicio
