@@ -19,6 +19,11 @@ MESES = [
 ]
 
 
+def mes_actual(hoy: datetime) -> str:
+    """Obtiene el nombre del mes actual según la fecha indicada."""
+    return MESES[hoy.month - 1]
+
+
 def ultimo_dia_mes_anterior(hoy: datetime) -> datetime:
     """Calcula el último día del mes anterior a la fecha indicada.
 
