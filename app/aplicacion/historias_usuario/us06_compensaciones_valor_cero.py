@@ -53,6 +53,16 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
         return self._ruta_temporales / f"compensaciones_{self._marca_temporal}.txt"
 
     def ejecutar(self) -> None:
+        # Validar si se debe ejecutar la historia de usuario según el contexto de ejecución
+        if self._ctx_app.ctx_ejecucion is None:
+            logger.info("No se encontró contexto ejecución historia de usuario %s", self.codigo_hu)
+            raise ValueError("No se encontró contexto de ejecución para la historia de usuario")
+
+        if not self._ctx_app.ctx_ejecucion.ejecutar_compensaciones:
+            msg = "No se ejecutará la historia de usuario %s según el contexto de ejecución"
+            logger.info(msg, self.codigo_hu)
+            return
+
         self.id_ticket = self._obtener_id_ticket(self._ctx_app)
         self.contexto_local = json.loads(self.get_contexto_local())
 
