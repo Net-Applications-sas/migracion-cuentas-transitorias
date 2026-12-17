@@ -17,7 +17,11 @@ from app.dominio.entidades.contexto import (
 )
 from app.dominio.puertos.base_datos import PuertoBaseDatos
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
-from app.dominio.services.fechas_reporte import mes_anterior, planificar_dia
+from app.dominio.services.fechas_reporte import (
+    mes_actual,
+    mes_anterior,
+    planificar_dia,
+)
 from app.libreria.excepciones import (
     CalendarioIncompletoError,
     ErrorHojasFaltanteEnArchivoInsumo,
@@ -71,16 +75,54 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         # Creación y validación de los tickets de insumo y la información de las hitorias de usuario
         id_ticket = self._obtener_ticket_insumo()
         hu_activas = self._historias_activas(self._db, self._esquema, self._config, id_ticket)
-        parametros_reporte = self.reporte(archivo_insumo, id_ticket)
+
+        hoy = datetime(2026, 11, 4, 9, 0, 0)
+        parametros_reporte = self.reporte(archivo_insumo, id_ticket, hoy)
 
         # La fecha del calendario (PA_STIDA) debe vivir en el ticket, no la fecha de creación
         self._utilsdb.actualizar_fecha_reporte(id_ticket, parametros_reporte.fecha)
 
-        self._contexto_app.ctx_ejecucion = ContextoEjecucion(
-            hu_activas, id_ticket, parametros_reporte
+        ejecutar_compensaciones = hoy not in self.rango_no_compensaciones(
+            archivo=archivo_insumo,
+            hoja=self._config.NOMBRE_HOJA_CALENDARIO,
+            hoy=hoy,
         )
 
-    def reporte(self, insumo: str, id_ticket: int) -> ParametrosReporte:
+        self._contexto_app.ctx_ejecucion = ContextoEjecucion(
+            historias_activas=hu_activas,
+            id_ticket=id_ticket,
+            parametros_reporte=parametros_reporte,
+            ejecutar_compensaciones=ejecutar_compensaciones,
+        )
+
+    @staticmethod
+    def rango_no_compensaciones(archivo: str, hoja: str, hoy: datetime) -> tuple[datetime, ...]:
+        """Obtiene el rango de fechas para las cuales no se deben ejecutar el proceso de
+        compensaciones, según el calendario de cierre y apertura en la hoja de calendario del
+        archivo insumo."""
+        df = pd.read_excel(
+            archivo,
+            sheet_name=hoja,
+            engine="calamine",
+            skiprows=1,
+            usecols="B,E",  # Solo se usa las columnas de MES y ESPERAR DIAS HABILES
+            dtype={"MESES": str},
+        )
+        # Agregar validación de números
+        df["ESPERAR DIAS HABILES"] = (
+            pd.to_numeric(df["ESPERAR DIAS HABILES"], errors="coerce").fillna(0).astype(int)
+        )
+
+        fila = df[df["MESES"] == mes_actual(hoy)].iloc[0]
+        cantidad_dias = fila["ESPERAR DIAS HABILES"]  # Número de días hábiles para esperar
+        primer_dia = hoy.replace(day=1)  # Primer día del mes actual
+
+        while primer_dia.weekday() >= 5:
+            primer_dia += timedelta(days=1)  # Avanzar al siguiente día hábil
+
+        return tuple(d for d in (primer_dia + timedelta(days=i) for i in range(cantidad_dias)))
+
+    def reporte(self, insumo: str, id_ticket: int, hoy: datetime) -> ParametrosReporte:
         """Planifica los parámetros del reporte del día leyendo la hoja de
         calendario del insumo (reutilizando los parámetros ya calculados si
         existen en el contexto de ejecución).
@@ -97,7 +139,6 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         if ctx is not None and ctx.parametros_reporte is not None:
             return ctx.parametros_reporte
 
-        hoy = datetime.now()
         mes = mes_anterior(hoy)
         df = pd.read_excel(
             insumo,

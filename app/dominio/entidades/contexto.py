@@ -33,6 +33,7 @@ class ContextoEjecucion:
     historias_activas: list[str]
     id_ticket: int
     parametros_reporte: ParametrosReporte
+    ejecutar_compensaciones: bool = True  # Por defecto, se ejecutan las compensaciones al final
 
 
 @dataclass()
