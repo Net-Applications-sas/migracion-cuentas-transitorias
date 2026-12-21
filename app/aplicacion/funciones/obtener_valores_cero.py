@@ -122,7 +122,7 @@ class ValoresCero:
 
     def construir_lotes(self, df: pd.DataFrame) -> pd.DataFrame:
         """Construye los lotes de compensaciones para los registros que suman valor 0."""
-        columnas_a_eliminar = ["RECUENTO", "TotalImporteEnML"]
+        columnas_a_eliminar = ["TotalImporteEnML"]
 
         df = df.copy()  # El dataframe que recibe es el que tiene todo en valor 0
         df["RECUENTO"] = df.groupby(Columnas.DOC_COMPR)[Columnas.DOC_COMPR].transform("size")
