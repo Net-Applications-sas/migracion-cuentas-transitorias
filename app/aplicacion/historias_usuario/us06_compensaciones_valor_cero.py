@@ -94,11 +94,14 @@ class CompensacionesValorCeroUS06(HistoriaUsuario):
             logger.warning("No se han generado todos los archivos planos de compensaciones")
             return None
 
-        if not Path(self.ruta_plano).exists():
+        ruta = self.contexto_local.setdefault("ruta_plano", self.ruta_plano)
+        ruta = Path(ruta) if isinstance(ruta, str) else ruta
+
+        if not ruta.exists():
             logger.warning("No se han generado el archivo plano para realizar las compensaciones")
             return None
 
-        return self.ruta_plano
+        return ruta
 
     def _generar_planos(self) -> Path:
         # Se valida `ruta` explícitamente: Path("") apunta al directorio actual y siempre existe
@@ -191,7 +194,7 @@ if __name__ == "__main__":
     contexto_app = ArranqueBot.arranque()
     contexto_app.ctx_ejecucion = ContextoEjecucion(
         [CompensacionesValorCeroUS06.codigo_hu],
-        id_ticket=2128,
+        id_ticket=2129,
         parametros_reporte=ParametrosReporte(
             tipo=TipoReporte.BASE,
             fecha=datetime.now(),
