@@ -76,7 +76,7 @@ class DespliegueAmbienteUS00(HistoriaUsuario):
         id_ticket = self._obtener_ticket_insumo()
         hu_activas = self._historias_activas(self._db, self._esquema, self._config, id_ticket)
 
-        hoy = datetime(2026, 11, 4, 9, 0, 0)
+        hoy = datetime.now()  # Se obtiene la fecha actual para planificar el reporte del día
         parametros_reporte = self.reporte(archivo_insumo, id_ticket, hoy)
 
         # La fecha del calendario (PA_STIDA) debe vivir en el ticket, no la fecha de creación
