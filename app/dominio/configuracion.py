@@ -36,6 +36,7 @@ class ConfiguracionApp(BaseModel):
     model_config = ConfigDict(frozen=True, extra="ignore")
     root: ConfiguracionRoot
     ### Inicio configuración de parametros para casting desde la base de datos ###
+    # Ultima versión principal de la aplicación (para control de versiones)
     CANTIDAD_INTENTOS: int
     DELAY_ALTO: int
     DELAY_BAJO: int
@@ -89,6 +90,7 @@ class ConfiguracionApp(BaseModel):
     MENSAJE_NOTIFICACION_ERROR_REPORTE: str
     HORAS_CONSULTA_TICKET: int
     NOMBRES_COLUMNAS_NORMALIZADOS: str
+    # Ultima versión principal de la aplicación (para control de versiones)
     MONEDA_PLANTILLA: str
     ID_PROCESO: str
     NUMERO_CUENTA: str
