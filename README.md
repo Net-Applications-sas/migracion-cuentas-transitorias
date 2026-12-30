@@ -263,6 +263,129 @@ if __name__ == "__main__":
 
 ---
 
+## 🚢 Paso a producción (Git Flow)
+
+Procedimiento para publicar una nueva versión del bot. Todas las ramas, tags y
+fusiones se manejan con **Git Flow**; no crear tags ni hacer merge manual a
+`main` por fuera de `git flow`.
+
+### 1. Preparar la release en desarrollo
+
+1. Estar en `develop` con el árbol de trabajo limpio.
+2. Iniciar la release con la versión de `pyproject.toml`:
+
+   ```bash
+   git flow release start X.Y.Z
+   ```
+
+3. Actualizar la versión y documentación en la rama de release:
+   - `pyproject.toml` (y `uv.lock` con `uv lock`).
+   - Badge y referencias de versión en `README.md`.
+   - Sección nueva en `CHANGELOG`.
+   - `AGENTS.md` si cambian arquitectura, parámetros o flujos.
+4. Validar antes de cerrar la release:
+
+   ```powershell
+   uv run pytest
+   ruff check .
+   ```
+
+5. Cerrar la release (fusiona a `main` y `develop`, y crea el tag):
+
+   ```bash
+   git flow release finish X.Y.Z
+   ```
+
+6. Publicar las ramas y el tag:
+
+   ```bash
+   git push origin main
+   git push origin develop
+   git push origin --tags
+   ```
+
+### 2. Actualizar la máquina de producción
+
+1. Ubicarse en la rama `main` y descargar la versión publicada:
+
+   ```bash
+   git checkout main
+   git pull origin main
+   ```
+
+2. Confirmar que el checkout corresponde al tag de la release:
+
+   ```bash
+   git describe --tags --exact-match
+   git tag --list
+   ```
+
+3. Sincronizar dependencias con `uv`:
+
+   ```powershell
+   uv sync
+   ```
+
+### 3. Revisar diferencias de base de datos
+
+La base de datos de producción es la referencia real. Antes de ejecutar la
+nueva versión:
+
+1. Comparar el esquema/producto de producción contra
+   `.database/ddl-structure-migracion-cuentas-transitorias-tor.sql` y contra
+   desarrollo.
+2. Si producción tiene columnas, constraints o tablas que no están en el DDL,
+   **incorporarlas al DDL en desarrollo** (no asumir que el DDL crea el esquema
+   completo de producción). Ejemplo: las columnas `tipo_reporte` de
+   `ticket_insumo` y `control_hu`.
+3. Aplicar en producción únicamente los cambios pendientes de la release
+   (columnas/constraints nuevos), **sin ejecutar el DDL completo** sobre una
+   base existente.
+4. Verificar que existan los parámetros requeridos en la tabla `parametros`
+   (especialmente los nuevos de `ConfiguracionApp`, como los del grupo
+   **Compensaciones**) y que `HISTORIAS_ACTIVAS` incluya las HUs deseadas.
+
+### 4. Actualizar insumo y configuración
+
+1. Actualizar el archivo de insumo Excel con las hojas/columnas nuevas o
+   ajustadas (correos, calendario, `ESPERAR DIAS HABILES`, etc.) según los
+   cambios de la release.
+2. Revisar el `.env` de producción y actualizar la tabla `parametros` con los
+   valores nuevos o modificados.
+3. Confirmar que el insumo y el `.env` no queden versionados en Git.
+
+### 5. Checks obligatorios antes de ejecutar
+
+Verificar la versión declarada en `pyproject.toml`:
+
+```powershell
+Select-String -Path pyproject.toml -Pattern '^version'
+```
+
+Debe coincidir con la versión del tag publicado.
+
+Verificar que el arranque (carga de `.env`, conexión a BD, DI y configuración)
+funciona correctamente:
+
+```powershell
+uv run python -c "from app.aplicacion.arranque import ArranqueBot; ArranqueBot.arranque(); print('ARRANQUE OK')"
+```
+
+El comando debe terminar imprimiendo `ARRANQUE OK`. Si falla, revisar `.env`,
+conexión a SQL Server, parámetros de la tabla `parametros` y permisos/credenciales
+antes de continuar.
+
+### 6. Ejecutar y verificar
+
+1. Ejecutar el bot manualmente o dejar que lo tome la tarea programada
+   (`execute.bat`).
+2. Revisar el log del día y la ejecución de la tubería; confirmar notificación
+   de inicio y fin.
+3. Validar el ticket en `ticket_insumo`, el avance en `control_hu` y los
+   archivos generados en `RUTA_OUTPUT`.
+
+---
+
 ## 🧪 Principios hexagonales
 
 | Principio | Aplicación |
