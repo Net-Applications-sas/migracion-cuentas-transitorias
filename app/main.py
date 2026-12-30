@@ -19,8 +19,11 @@ from app.aplicacion.historias_usuario.us02_generar_reporte_transitoria import (
     ProgramacionReporteSapUS02,
 )
 from app.aplicacion.historias_usuario.us03_crear_informe_base import GenerarInformeBaseUS03
-from app.aplicacion.historias_usuario.us04_consolidar_reporte_base import ConsolidarReporteBase
+from app.aplicacion.historias_usuario.us04_consolidar_reporte_base import ConsolidarReporteBaseUS04
 from app.aplicacion.historias_usuario.us05_reporte_extemporaneo import ReporteExtemporaneoUS05
+from app.aplicacion.historias_usuario.us06_compensaciones_valor_cero import (
+    CompensacionesValorCeroUS06,
+)
 from app.aplicacion.tuberia import Tuberia
 from app.dominio.entidades.contexto import ContextoApp
 from app.dominio.puertos.interfaces.us import HistoriaUsuario
@@ -36,14 +39,14 @@ def principal() -> int:
     ctx: ContextoApp = ArranqueBot.arranque()
     try:
         # Historias de usuario encargadas de generar las conciliaciones y reportes finales
-        conciliaciones: list[HistoriaUsuario] = []
+        compensaciones: list[HistoriaUsuario] = [CompensacionesValorCeroUS06(ctx_app=ctx)]
 
         historias_usuario: list[HistoriaUsuario] = [
             DespliegueAmbienteUS00(config=ctx.configuracion, db=ctx.basedatos, ctx=ctx),
             CargueInsumosDBUS01(ctx=ctx, config=ctx.configuracion, db=ctx.basedatos),
             *crear_reporteria(ctx=ctx),
-            *conciliaciones,
             ReporteExtemporaneoUS05(ctx, crear_reporteria(ctx, informe_extemporaneo=True)),
+            *compensaciones,  # Lista de historias de usuario encargadas de generar compensaciones
         ]
         tuberia = Tuberia(hus_ejecutar=historias_usuario, ctx_app=ctx)
         return tuberia.ejecutar()  # Punto de partida para la ejecución | PIPELINE inicial
@@ -66,7 +69,7 @@ def crear_reporteria(ctx: ContextoApp, informe_extemporaneo: bool = False) -> li
     return [
         ProgramacionReporteSapUS02(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),
         GenerarInformeBaseUS03(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),
-        ConsolidarReporteBase(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),
+        ConsolidarReporteBaseUS04(contexto_app=ctx, informe_extemporaneo=informe_extemporaneo),
     ]
 
 

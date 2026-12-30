@@ -1,6 +1,6 @@
 # migracion-rpa-cuentas-transitorias
 
-![Versión](https://img.shields.io/badge/version-1.2.1-blue?style=flat-square)
+![Versión](https://img.shields.io/badge/version-2.0.0-blue?style=flat-square)
 ![Python](https://img.shields.io/badge/Python-3.11%2B-3776AB?style=flat-square&logo=python&logoColor=white)
 ![SQL Server](https://img.shields.io/badge/SQL_Server-ODBC_17-CC2927?style=flat-square&logo=microsoftsqlserver&logoColor=white)
 ![SAP](https://img.shields.io/badge/SAP-GUI_Scripting-0A6ED1?style=flat-square&logo=sap&logoColor=white)
@@ -33,9 +33,14 @@ en secuencia. Cada historia es una unidad independiente, reanudable y monitoread
 | **US03** | Creación del informe base | Depura el reporte descargado, descarga información complementaria vía transacciones SE16 en SAP corporativo y salud, la almacena en BD y genera el informe base. |
 | **US04** | Consolidación del reporte | Enriquece el informe con lookups contra BD y hojas del insumo (NIT, razón social, denominaciones, punto de recibo, negocio), depura columnas y genera el informe final. |
 | **US05** | Reporte extemporáneo | Cuando el calendario lo indica, crea un ticket extemporáneo y re-ejecuta US02–US04 con la fecha extemporánea del calendario. |
+| **US06** | Compensaciones valor cero | Detecta los documentos del reporte depurado cuyo importe suma cero, genera archivos planos de compensación, los carga y ejecuta en SAP, descarga el resultado y notifica a negocio y soporte. Se omite durante los días de espera definidos en el calendario. |
 
 Cada fallo notifica por correo a negocio y soporte (con captura de pantalla y log
 adjuntos) y detiene la tubería con código de salida `1`.
+
+> **US06** solo se ejecuta si `HU06` está incluido en `HISTORIAS_ACTIVAS` y si
+> la fecha actual está fuera del rango de días de espera indicado por la columna
+> `ESPERAR DIAS HABILES` de la hoja calendario del insumo.
 
 ---
 
@@ -47,8 +52,11 @@ app/
 ├── aplicacion/                      # Orquestación
 │   ├── arranque.py                  # Contenedor DI (bootstrap)
 │   ├── tuberia.py                   # Orquestador de historias de usuario
-│   ├── historias_usuario/           # US00 - US05
+│   ├── historias_usuario/           # US00 - US06
 │   ├── funciones/                   # Helpers: config BD, tickets, SAP, depuración
+│   │   ├── obtener_valores_cero.py  # Generación de planos de compensación
+│   │   ├── cargar_compensaciones_sap.py
+│   │   ├── ejecutar_compensaciones.py
 │   │   └── transacciones/           # Transacciones SE16 (tx00 - tx06)
 │   └── notificaciones/              # Servicio de correo + plantilla HTML
 ├── dominio/                         # Lógica de negocio pura
@@ -76,6 +84,7 @@ main.py
        ├─ US00 despliega el ambiente y define el ticket + calendario
        ├─ US01-US04 generan el reporte del mes
        ├─ US05 genera el reporte extemporáneo (si el calendario lo indica)
+       ├─ US06 ejecuta las compensaciones de valor cero (si está activa y el calendario lo permite)
        └─ notifica inicio / errores / fin por correo
 ```
 
@@ -132,8 +141,9 @@ instancia validada de `ConfiguracionApp`.
 | **Rutas** | `FOLDER_LOCAL`, `RUTA_INPUT`, `RUTA_OUTPUT`, `RUTA_TEMPORALES`, `LOGS_AUDITORIA`, `SCREENSHOTS` |
 | **Insumo Excel** | `NOMBRE_INSUMO`, `HOJAS_INSUMO` (lista `a\|b`), `NOMBRE_HOJA_CORREOS`, `NOMBRE_TABLA_CORREOS`, `NOMBRE_HOJA_CALENDARIO`, `COLS_REPORTES` (lista) |
 | **SAP** | `EJECUTABLE_SAP`, `TRANSACCION_REPORTE`, `TRANSACCION_HISTORIAL`, `TRANSACCION_SE`, `TRANSACCIONES_ACTIVAS` (JSON), `CUENTA_MAYOR`, `CUENTA_TRANSITORIA`, `LAYOUT_TRANSITORIA`, `NOMBRE_TMP_TX`, `TIEMPO_PROGRAMACION`, `ESPERA_REPORTE` |
-| **Reportes** | `FILAS_NO_NECESARIAS_REPORTE`, `COLUMNAS_REPORTE_TRANSITORIA` (lista), `NOMBRE_HOJA_REPORTE_LIMPIO`, `COLUMNAS_ADICIONALES_REPORTE` (JSON), `NOMBRE_INFORME_FINAL`, `NOMBRE_HOJA_INFORME_FINAL`, `COLUMNAS_A_SUPRIMIR_INFORME` (lista), `NOMBRE_HOJA_PROPMULT`, `NOMBRE_HOJA_UNIDAD_DETALLADA`, `NOMBRE_HOJA_SUBDIVISION` |
-| **Ejecución** | `HISTORIAS_ACTIVAS` (lista) — controla qué HUs corre la tubería |
+| **Reportes** | `FILAS_NO_NECESARIAS_REPORTE`, `COLUMNAS_REPORTE_TRANSITORIA` (lista), `NOMBRE_HOJA_REPORTE_LIMPIO`, `COLUMNAS_ADICIONALES_REPORTE` (JSON), `NOMBRE_INFORME_FINAL`, `NOMBRE_HOJA_INFORME_FINAL`, `COLUMNAS_A_SUPRIMIR_INFORME` (lista), `NOMBRE_HOJA_PROPMULT`, `NOMBRE_HOJA_UNIDAD_DETALLADA`, `NOMBRE_HOJA_SUBDIVISION`, `NOMBRES_COLUMNAS_NORMALIZADOS` (JSON) |
+| **Compensaciones** | `MONEDA_PLANTILLA`, `ID_PROCESO`, `NUMERO_CUENTA`, `TX_CARGAR_COMPENSACIONES`, `TX_EJECUTAR_COMPNESACIONES` (nombre exacto del campo), `PREFIJO_FICHERO`, `FORMATO_TRANSFERENCIA`, `CANTIDAD_INTENTOS_COMPENSACIONES`, `MSG_COMPENSACIONES`, `ASUNTO_COMPENSACIONES` |
+| **Ejecución** | `HISTORIAS_ACTIVAS` (lista) — controla qué HUs corre la tubería; incluir `HU06` para habilitar las compensaciones |
 | **Notificaciones** | `NOTIFICACION_INICIO`, `NOTIFICACION_FIN`, `NOTIFICACION_ERROR`, `MENSAJE_NOTIFICACION_INICIO`, `MENSAJE_NOTIFICACION_FINAL`, `MENSAJE_NOTIFICACION_ERROR`, `NOTIFICACION_ERROR_REPORTE`, `MENSAJE_NOTIFICACION_ERROR_REPORTE` |
 
 **Conversiones automáticas** (via `model_validator`): `bool` acepta
@@ -164,8 +174,8 @@ SQL Server vía **ODBC Driver 17**. Script DDL:
 |-------|-----------|
 | `parametros` | Parámetros operativos del bot (`nombre` / `valor` / `descripcion`). |
 | `correos` | Destinatarios de notificación (cargados desde el insumo Excel por US01). |
-| `ticket_insumo` | Control de ejecución por máquina: estado, observaciones, fecha de reporte y marca de programación del job. |
-| `control_hu` | Estado y contexto (JSON) de cada historia de usuario por ticket — permite reanudar ejecuciones. |
+| `ticket_insumo` | Control de ejecución por máquina: estado, observaciones, fecha de reporte, marca de programación del job y tipo de reporte. |
+| `control_hu` | Estado, contexto (JSON) y tipo de reporte de cada historia de usuario por ticket — permite reanudar ejecuciones. |
 | `calendario_cierre` | Calendario de cierres y fechas de procesamiento (referencia). |
 | `nit`, `razon_social`, `denominacion_compras`, `logistico_compras`, `punto_recibo`, `usuario_creacion` | Información descargada de SAP vía transacciones SE16. |
 | `tmp_argumentos` | Tabla temporal para lookups por lotes sin límite de parámetros. |
@@ -185,6 +195,21 @@ uv run python -m app.main
 ruff check .
 ruff format .
 ```
+
+### Ejecución programada (Windows)
+
+En la raíz del proyecto se incluye `execute.bat` como lanzador para la tarea
+programada de Windows:
+
+- Ubica el Python del proyecto en `.venv\Scripts\python.exe` (debe existir).
+- Evita ejecuciones simultáneas mediante el archivo candado
+  `cuenta-transitoria.lock` (si existe, termina con código `2`).
+- Redirige la salida de consola a `consola-cuenta-transitoria.log` y retorna el
+  código de salida del bot.
+- La tarea programada debe ejecutarse con la sesión del usuario iniciada y sin
+  privilegios elevados, ya que SAP GUI y las capturas de pantalla requieren el
+  escritorio; se recomienda desactivar el límite de duración y configurar "No
+  iniciar una nueva instancia" si la tarea ya está en ejecución.
 
 Comandos del Makefile (requieren **GitBash** en Windows):
 
@@ -208,7 +233,7 @@ if __name__ == "__main__":
 
     from app.aplicacion.arranque import ArranqueBot
     from app.aplicacion.historias_usuario.us04_consolidar_reporte_base import (
-        ConsolidarReporteBase,
+        ConsolidarReporteBaseUS04,
     )
     from app.dominio.entidades.contexto import (
         ContextoEjecucion,
@@ -218,7 +243,7 @@ if __name__ == "__main__":
 
     contexto_app = ArranqueBot.arranque()
     contexto_app.ctx_ejecucion = ContextoEjecucion(
-        historias_activas=[ConsolidarReporteBase.codigo_hu],
+        historias_activas=[ConsolidarReporteBaseUS04.codigo_hu],
         id_ticket=16,
         parametros_reporte=ParametrosReporte(
             tipo=TipoReporte.BASE,
@@ -227,12 +252,14 @@ if __name__ == "__main__":
             fecha_extemporaneo=None,
         ),
     )
-    ConsolidarReporteBase(contexto_app).ejecutar()
+    ConsolidarReporteBaseUS04(contexto_app).ejecutar()
 ```
 
 > El bot ejecuta únicamente las HUs listadas en el parámetro `HISTORIAS_ACTIVAS`
 > (US00 siempre corre). Las HUs ya completadas en `control_hu` se omiten, lo que
-> permite reanudar una ejecución interrumpida.
+> permite reanudar una ejecución interrumpida. Para habilitar la etapa de
+> compensaciones de valor cero agrega `HU06` a la lista y configura los
+> parámetros del grupo **Compensaciones** en la tabla `parametros`.
 
 ---
 

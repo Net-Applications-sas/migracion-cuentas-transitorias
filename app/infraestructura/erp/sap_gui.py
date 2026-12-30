@@ -14,6 +14,53 @@ class SapInteraccionesAdaptador(SapInteraccionesPuerto):
         """Inicializa el adaptador de interacciones con SAP."""
         self._sesion: CDispatch = sesion.sesion_com
 
+    def check_opcion(self, id_elemento: str) -> None:
+        """Marca (check) una opción de la GUI de SAP."""
+        self._sesion.findById(id_elemento).selected = True
+
+    def boton_barra_herramientas(self, id_barra: str, id_boton: str, id_opcion: str) -> None:
+        """Realiza un clic en un botón de la barra de herramientas de SAP y selecciona una opción
+        del menú contextual."""
+        self._sesion.findById(id_barra).pressToolbarContextButton(id_boton)
+        self._sesion.findById(id_barra).selectContextMenuItem(id_opcion)
+
+    def activar_elemento_tabla(self, id_tabla: str, nombre_elemento: str) -> None:
+        """Activa un elemento específico dentro de una tabla de la GUI de SAP.
+
+        Args:
+            id_tabla (str): identificador de la tabla dentro del DOM de SAP GUI.
+            nombre_elemento (str): nombre del elemento a activar dentro de la tabla.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
+        self._sesion.findById(id_tabla).currentCellColumn = nombre_elemento
+
+    def doble_clic_tabla(self, id_tabla: str) -> None:
+        """Realiza un doble clic sobre el elemento activo de la tabla de SAP.
+
+        Args:
+            id_tabla (str): identificador de la tabla dentro del DOM de SAP GUI.
+
+        Returns:
+            None: no retorna ningún valor.
+        """
+        self._sesion.findById(id_tabla).doubleClickCurrentCell()
+
+    def elemento_tabla(self, id_tabla: str, fila: int, columna: str) -> str:
+        """Obtiene el valor de una celda específica en una tabla de la GUI de SAP.
+
+        Args:
+            id_tabla (str): identificador de la tabla dentro del DOM de SAP GUI.
+            fila (int): índice de la fila (0-indexed).
+            columna (str): nombre o índice de la columna.
+
+        Returns:
+            str: valor contenido en la celda especificada.
+        """
+        tabla = self._sesion.findById(id_tabla)
+        return tabla.GetCellValue(fila, columna)
+
     def iniciar_transaccion(self, codigo: str) -> None:
         """Inicia una transacción en la sesión SAP activa mediante su código.
 

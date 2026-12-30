@@ -1,4 +1,5 @@
 import logging
+import re
 from typing import Literal
 
 from app.aplicacion.funciones.parametros_config import ConfiguracionApp
@@ -51,11 +52,16 @@ class ServicioNotificacion:
         # selección de destinatarios no altere las notificaciones posteriores.
         destinatarios = self._soporte if soporte else self._para
         logger.info("Enviando notificación | asunto=%s | estado=%s", asunto, estado)
+        cabecera = re.sub(r"\[.*?\]", "", asunto).strip()
 
         self._enviar(
             asunto=asunto,
             cuerpo=obtener_html(
-                asunto, detalles, estado, self._config.NOMBRE_PROCESO, self._config.NICKNAME_PROCESO
+                cabecera,
+                detalles,
+                estado,
+                self._config.NOMBRE_PROCESO,
+                self._config.NICKNAME_PROCESO,
             ),
             adjuntos=adjuntos,
             destinatarios=destinatarios,

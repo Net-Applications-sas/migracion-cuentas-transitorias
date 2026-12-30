@@ -21,7 +21,7 @@ class ColFechas(StrEnum):
     FECHA_VALOR = "Fecha valor"
 
 
-class ConsolidarReporteBase(HistoriaUsuario):
+class ConsolidarReporteBaseUS04(HistoriaUsuario):
     codigo_hu = "HU04"
 
     def __init__(self, contexto_app: ContextoApp, informe_extemporaneo: bool = False) -> None:

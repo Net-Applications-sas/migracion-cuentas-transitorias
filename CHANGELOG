@@ -5,6 +5,63 @@ Todos los cambios notables de este proyecto se documentan en este archivo.
 El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/),
 y este proyecto sigue [Versionado Semántico](https://semver.org/lang/es/) (`MAJOR.MINOR.PATCH`).
 
+## [2.0.0] - 2026-12-29
+
+### Agregado
+- Historia de usuario **US06 — Compensaciones valor cero**: identifica los
+  documentos del reporte depurado cuyo importe suma cero, los agrupa en lotes
+  (dividiendo por centro de beneficio los documentos con más de 999 posiciones),
+  genera el archivo plano `compensaciones_<ddmmyyyy>.txt` con la plantilla de
+  compensaciones, adiciona la hoja `valores-cero` al reporte original y copia
+  el reporte a `RUTA_OUTPUT`.
+- Integración SAP de compensaciones: `CargarCompensacionesSAP` carga el archivo
+  plano en SAP con la transacción configurada (opción de sobreescritura y
+  validación de autorización/errores) y `EjecutarCompensaciones` ejecuta el
+  proceso, monitorea su finalización (`XFINISHED`) hasta
+  `CANTIDAD_INTENTOS_COMPENSACIONES`, descarga el CSV de resultados y notifica
+  con los adjuntos correspondientes.
+- Clase `ValoresCero` y utilidades `agregar_hojas` / `dinamica` para el
+  procesamiento y generación de los archivos de compensación.
+- Fechas de documento y contabilidad de la plantilla de compensaciones
+  (`dd.MM.yyyy`) asignadas solo cuando la ejecución ocurre el último día del
+  mes (`es_ultimo_dia_mes`).
+- Planificación de compensaciones en **US00**: `ejecutar_compensaciones` en
+  `ContextoEjecucion` (por defecto `True`) se desactiva durante el rango de
+  días de espera del calendario (`ESPERAR DIAS HABILES` del mes actual); el
+  reporte del día se planifica con la fecha actual y se registra
+  `tipo_reporte = 'CIERRE'` en `control_hu`.
+- Nuevos parámetros en `ConfiguracionApp`: `MONEDA_PLANTILLA`, `ID_PROCESO`,
+  `NUMERO_CUENTA`, `TX_CARGAR_COMPENSACIONES`, `TX_EJECUTAR_COMPNESACIONES`,
+  `PREFIJO_FICHERO`, `FORMATO_TRANSFERENCIA`,
+  `CANTIDAD_INTENTOS_COMPENSACIONES`, `MSG_COMPENSACIONES` y
+  `ASUNTO_COMPENSACIONES`.
+- Nuevas interacciones SAP GUI: `check_opcion`, `boton_barra_herramientas`,
+  `activar_elemento_tabla`, `doble_clic_tabla` y `elemento_tabla`.
+- Script `execute.bat` para lanzar el bot desde la tarea programada de Windows,
+  con bloqueo por archivo `cuenta-transitoria.lock` para evitar ejecuciones
+  simultáneas.
+- Docstrings con `Args`, `Returns` y `Raises` en los módulos principales.
+
+### Cambiado
+- La clase de **US04** se renombra de `ConsolidarReporteBase` a
+  `ConsolidarReporteBaseUS04`; `main.py` construye la reportería con
+  `crear_reporteria()` y agrega **US06** al final de la tubería.
+- Las notificaciones eliminan los corchetes del asunto al renderizar el título
+  de la plantilla HTML.
+- Se reducen los niveles de log de librerías externas (`exchangelib`,
+  `requests_oauthlib`, `urllib3`) a `WARNING` y los mensajes de ejecución de
+  HUs incluyen el apodo del proceso.
+
+### Corregido
+- Normalización de `usuario_creacion` en el informe final: valores vacíos,
+  nulos o `"-"` se reemplazan por `usuario_ingreso`.
+
+### Notas de actualización
+- Registrar los nuevos parámetros de compensaciones en la tabla `parametros` y
+  verificar la configuración de las transacciones SAP de carga/ejecución.
+- Incluir `HU06` en `HISTORIAS_ACTIVAS` para habilitar la etapa de
+  compensaciones (sujeta además al calendario de la hoja correspondiente).
+
 ## [1.2.1] - 2026-11-17
 
 ### Agregado
