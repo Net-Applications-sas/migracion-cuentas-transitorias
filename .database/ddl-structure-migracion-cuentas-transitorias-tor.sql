@@ -5,7 +5,7 @@
 
  Autor       	: Andrés Felipe Silva
  Fecha       	: 10/07/2026
- Versión     	: 0.0.1
+ Versión     	: 2.0.0
 
  Base de datos 	: CuentaTransitoriaMig
  Requisito     	: NA 
@@ -15,6 +15,7 @@
  Versión | Fecha      | Autor       | Descripción
  --------|------------|-------------|-----------------------------------------------
  0.0.1   | 03/08/2026 | AND3SIL4	| Creación componentes basicos base de datos.
+ 2.0.0   | 29/12/2026 | RPA       | Inclusión de columnas tipo_reporte en ticket_insumo y control_hu y actualización del constraint chk_tipo_reporte.
 **************************************************************************************************/
 DECLARE @EsquemaDB VARCHAR;
 SET @EsquemaDB = "RPA_QA.CuentaTransitoria"
@@ -51,10 +52,7 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.ticket_insumo (
 	observaciones 			VARCHAR(100) NULL,
 	fecha_reporte           DATETIME NULL,
 	marca_programacion  	DATETIME NULL, -- Formato: yyyy-MM-dd HH:mm:ss
-	
-	-- Adición de contraints
-	CONSTRAINT chk_tipo_reporte 
-		CHECK(tipo_reporte IN('reporte-interno', 'reporte-cierre'))
+	tipo_reporte 			VARCHAR(20) NOT NULL DEFAULT 'BASE', -- Tipo de reporte: BASE, CIERRE o EXTEMPORANEO
 );
 
 -- Tabla de control: obtiene y hace tracking del estado de la ejecución actual para cada HU
@@ -65,13 +63,16 @@ CREATE TABLE RPA_QA.CuentaTransitoriaMig.control_hu (
     fecha_modificacion 		DATETIME NULL, -- Se actualiza automaticamente con un trigger
     estado 					BIT NOT NULL DEFAULT 0, -- 0=No exitoso, 1=Exitoso
     contexto				NVARCHAR(MAX) NULL, -- Contexto varía según historia de usuario
+    tipo_reporte 			VARCHAR(20) NULL, -- Tipo de reporte: BASE, CIERRE o EXTEMPORANEO
     
     -- Agregar constraints tabla control hu
     CONSTRAINT pk_codigo_hu_id_ticket PRIMARY KEY(codigo_hu, id_ticket),
     CONSTRAINT fk_idticket FOREIGN KEY(id_ticket) 
     	REFERENCES RPA_QA.CuentaTransitoriaMig.ticket_insumo(id_ticket)
     	ON DELETE CASCADE,
-    CONSTRAINT chk_contexto_hu CHECK(contexto IS NULL OR ISJSON(contexto) = 1)
+    CONSTRAINT chk_contexto_hu CHECK(contexto IS NULL OR ISJSON(contexto) = 1),
+    CONSTRAINT chk_tipo_reporte_control_hu 
+    	CHECK(tipo_reporte IS NULL OR tipo_reporte IN('BASE', 'CIERRE', 'EXTEMPORANEO'))
 );
 
 

@@ -48,12 +48,15 @@ make git-graph      # mostrar git log con gráfico
 │  │   ├── descargar_reporte_sap.py                    │
 │  │   ├── depurar_reporte_transitoria.py              │
 │  │   ├── insertar_informacion.py                     │
+│  │   ├── obtener_valores_cero.py → ValoresCero       │
+│  │   ├── cargar_compensaciones_sap.py                │
+│  │   ├── ejecutar_compensaciones.py                  │
 │  │   └── transacciones/ → TransaccionSE16 (tx00-tx06)│
 │  ├── notificaciones/    → servicio de correo         │
 │  │   ├── mensajes.py    → renderizador Jinja2        │
 │  │   ├── plantilla.html → plantilla HTML email       │
 │  │   └── servicio_notificacion.py                    │
-│  └── historias_usuario/ → US00 - US05                │
+│  └── historias_usuario/ → US00 - US06                │
 ├──────────────────────────────────────────────────────┤
 │  app/dominio/  (lógica pura, interfaces)             │
 │  ├── configuracion.py   → ConfiguracionRoot (.env)   │
@@ -174,8 +177,15 @@ Grupos de parámetros declarados en `ConfiguracionApp`:
   (list), `NOMBRE_HOJA_REPORTE_LIMPIO`, `COLUMNAS_ADICIONALES_REPORTE`
   (str JSON), `NOMBRE_INFORME_FINAL`, `NOMBRE_HOJA_INFORME_FINAL`,
   `COLUMNAS_A_SUPRIMIR_INFORME` (list), `NOMBRE_HOJA_PROPMULT`,
-  `NOMBRE_HOJA_UNIDAD_DETALLADA`, `NOMBRE_HOJA_SUBDIVISION`.
-- **Ejecución**: `HISTORIAS_ACTIVAS` (list) — HUs que corre la tubería.
+  `NOMBRE_HOJA_UNIDAD_DETALLADA`, `NOMBRE_HOJA_SUBDIVISION`,
+  `NOMBRES_COLUMNAS_NORMALIZADOS` (str JSON).
+- **Compensaciones**: `MONEDA_PLANTILLA`, `ID_PROCESO`, `NUMERO_CUENTA`,
+  `TX_CARGAR_COMPENSACIONES`, `TX_EJECUTAR_COMPNESACIONES` (nombre exacto del
+  campo), `PREFIJO_FICHERO`, `FORMATO_TRANSFERENCIA`,
+  `CANTIDAD_INTENTOS_COMPENSACIONES` (int), `MSG_COMPENSACIONES`,
+  `ASUNTO_COMPENSACIONES`.
+- **Ejecución**: `HISTORIAS_ACTIVAS` (list) — HUs que corre la tubería;
+  incluir `HU06` para habilitar las compensaciones.
 - **Notificaciones**: `NOTIFICACION_INICIO/FIN/ERROR`,
   `MENSAJE_NOTIFICACION_INICIO/FINAL/ERROR`,
   `NOTIFICACION_ERROR_REPORTE`, `MENSAJE_NOTIFICACION_ERROR_REPORTE`.
@@ -205,8 +215,8 @@ al finalizar la aplicación.
 |---|---|
 | `parametros` | `nombre` (PK), `valor`, `descripcion` (nullable). El tipo vive solo en `ConfiguracionApp`. |
 | `correos` | `correo` (PK), `negocio`, `nombre`, `tipo_notificacion` (`TO`/`CC`). Cargada desde el insumo Excel por US01. |
-| `ticket_insumo` | Control de ejecución: `maquina`, `estado`, `observaciones`, `fecha_reporte`, `marca_programacion`. |
-| `control_hu` | `codigo_hu` + `id_ticket` (PK), `estado` (0/1), `contexto` (JSON) por historia. |
+| `ticket_insumo` | Control de ejecución: `maquina`, `estado`, `observaciones`, `fecha_reporte`, `marca_programacion`, `tipo_reporte`. |
+| `control_hu` | `codigo_hu` + `id_ticket` (PK), `estado` (0/1), `contexto` (JSON), `tipo_reporte` por historia. |
 | `calendario_cierre` | Fechas de cierre y procesamiento por mes (referencia). |
 | `nit`, `razon_social`, `denominacion_compras`, `logistico_compras`, `punto_recibo`, `usuario_creacion` | Información descargada de SAP vía SE16. |
 | `tmp_argumentos` | Tabla temporal para lookups por lotes (`InsertarDatosEnColumnas`). |
@@ -223,9 +233,10 @@ Formato mensaje: `%Y-%m-%d %H:%M:%S | LEVEL | logger: | message` (una línea).
 3. Adjuntar ruta de captura al mensaje y **retornar la ruta** (la usan la
    `Tuberia` y `obtener_ruta_log()` para adjuntar el log activo a los correos)
 
-Configurado en `arranque.py` via `configurar_logging()`.
-`DEPURAR_LOGS` + `TIEMPO_DIAS_DEPURAR_LOG` controlan la depuración de logs y
-temporales antiguos (US00).
+Configurado en `arranque.py` via `configurar_logging()`. Las librerías externas
+(`exchangelib`, `requests_oauthlib`, `urllib3`) se fijan en nivel `WARNING` para
+evitar ruido en los logs. `DEPURAR_LOGS` + `TIEMPO_DIAS_DEPURAR_LOG` controlan
+la depuración de logs y temporales antiguos (US00).
 
 ### Notificaciones (correo)
 
@@ -241,7 +252,9 @@ temporales antiguos (US00).
 - **Servicio**: `ServicioNotificacion` en
   `app/aplicacion/notificaciones/servicio_notificacion.py` — wrappea remitente +
   Jinja2 (`plantilla.html`: titulo, descripcion, proceso, estado, bot,
-  fecha_hora). Los fallos de envío se registran como WARNING sin tumbar el proceso.
+  fecha_hora). Antes de renderizar el HTML elimina los corchetes del asunto
+  (`re.sub(r"\[.*?\]", "", asunto)`) para usarlo como título. Los fallos de
+  envío se registran como WARNING sin tumbar el proceso.
 - La `Tuberia` envía error **duplicado**: uno a negocio+soporte con captura, y
   otro solo a soporte con el log activo adjunto.
 
@@ -255,16 +268,20 @@ temporales antiguos (US00).
   error en el ticket y corta retornando código 1; al finalizar notifica con el
   estado real (completado/error) y cierra el ticket si todo salió bien.
 - **Contexto de ejecución**: `ContextoApp` (dataclass mutable) +
-  `ContextoEjecucion` (`historias_activas`, `id_ticket`, `parametros_reporte`),
-  en `app/dominio/entidades/contexto.py`. US00 lo asigna.
+  `ContextoEjecucion` (`historias_activas`, `id_ticket`, `parametros_reporte`,
+  `ejecutar_compensaciones` bool, default `True`), en
+  `app/dominio/entidades/contexto.py`. US00 lo asigna.
 - **Reanudación**: cada HU guarda su contexto JSON en `control_hu`
   (`actualizar_contexto_hu`) y sus sub-actividades con estado
   `PENDIENTE/COMPLETADO` (IntEnum); al re-ejecutar se omiten las completadas.
 - **Historias implementadas**:
   - `DespliegueAmbienteUS00` (US00) — carpetas, depuración de logs/temporales,
     validación del insumo (hojas `HOJAS_INSUMO`), ticket activo (`HORAS_CONSULTA_TICKET`)
-    o nuevo, HUs activas, y `ParametrosReporte` desde la hoja calendario
-    (`planificar_dia`: CIERRE / BASE / ventana extemporánea).
+    o nuevo, HUs activas, `ParametrosReporte` desde la hoja calendario con la
+    fecha actual (`planificar_dia`: CIERRE / BASE / ventana extemporánea),
+    persistencia de `fecha_reporte` del ticket, marca `tipo_reporte = 'CIERRE'`
+    en `control_hu` cuando aplica y calcula `ejecutar_compensaciones` según el
+    rango de días de espera (`ESPERAR DIAS HABILES`) del calendario.
   - `CargueInsumosDBUS01` (US01) — hoja correos del Excel → tabla `correos`
     (TRUNCATE + INSERT con rollback).
   - `ProgramacionReporteSapUS02` (US02) — login SAP, limpieza del historial de
@@ -274,18 +291,30 @@ temporales antiguos (US00).
     truncado de tablas de transacciones, descarga de información con sesiones
     SAP corporativo y salud (transacciones SE16), bulk insert en BD y copia del
     informe base a `RUTA_OUTPUT`.
-  - `ConsolidarReporteBase` (US04) — inserción de columnas adicionales
+  - `ConsolidarReporteBaseUS04` (US04) — inserción de columnas adicionales
     (`TRANSACCIONES_ACTIVAS` + `COLUMNAS_ADICIONALES_REPORTE`), lookups
     (`InsertarDatosEnColumnas` contra BD y hojas del insumo), supresión de
-    columnas, normalización numérica, desglose de fechas y generación del
-    informe final.
+    columnas, normalización numérica y de `usuario_creacion`, desglose de
+    fechas y generación del informe final.
   - `ReporteExtemporaneoUS05` (US05) — si el calendario lo indica: crea (o
     reutiliza) un ticket tipo `EXTEMPORANEO`, ejecuta US02–US04 con
     `informe_extemporaneo=True` bajo ese ticket, restablece el ticket original
     y completa el extemporáneo.
+  - `CompensacionesValorCeroUS06` (US06) — si `ctx_ejecucion.ejecutar_compensaciones`
+    es `True`: toma el reporte depurado del contexto de US03, identifica con
+    `ValoresCero` los documentos cuyo importe suma cero, genera el archivo plano
+    `compensaciones_<ddmmyyyy>.txt` (lotes divididos por CeBe si superan 999
+    posiciones), adiciona la hoja `valores-cero` al reporte original, copia el
+    reporte a `RUTA_OUTPUT`, y carga/ejecuta el plano en SAP corporativo con
+    reintentos; persiste el contexto y notifica los resultados con adjuntos.
 - **Entry point**: `main.py` — `principal()` construye `ContextoApp` via
-  `ArranqueBot.arranque()`, instancia la `Tuberia` con todas las HUs y cierra
-  la conexión BD en `finally`.
+  `ArranqueBot.arranque()`, arma la reportería con `crear_reporteria()`, agrega
+  `CompensacionesValorCeroUS06` al final de la tubería, instancia la `Tuberia`
+  y cierra la conexión BD en `finally`.
+- **Ejecución programada**: `execute.bat` (raíz) lanza `python -m app.main`
+  usando `.venv\Scripts\python.exe`, redirige salida a
+  `consola-cuenta-transitoria.log` y evita ejecuciones simultáneas con el lock
+  `cuenta-transitoria.lock`.
 
 ### Integración SAP (infraestructura/erp)
 
@@ -297,7 +326,9 @@ temporales antiguos (US00).
   `@reintentar(CANTIDAD_INTENTOS, DELAY_BAJO)`.
 - **`SapInteraccionesAdaptador`** (`SapInteraccionesPuerto`): `iniciar_transaccion`,
   `llenar_campo`, `clic`, `obtener_campo/elemento`, `seleccionar_radio/tab`,
-  `simular_key(vkey)`, `obtener_texto_barra_estado`.
+  `simular_key(vkey)`, `obtener_texto_barra_estado`, `check_opcion`,
+  `boton_barra_herramientas`, `activar_elemento_tabla`, `doble_clic_tabla` y
+  `elemento_tabla`.
 - **Transacciones SE16** (`app/aplicacion/funciones/transacciones/`):
   - `tx00_general_se16.TransaccionSE16` — flujo base: consulta BD → clipboard →
     selección múltiple en SE16 → export CSV a `NOMBRE_TMP_TX` → normalización
@@ -314,6 +345,28 @@ temporales antiguos (US00).
   terminado, calcula páginas, exporta el CSV a `RUTA_TEMPORALES` con nombre
   `TransitoriaConsolidadoBase[_EXTM]_<ddmmyyyy>.csv`.
 - La limpieza del historial de jobs se ejecuta antes de cada programación (US02).
+- **`CargarCompensacionesSAP`** — inicia `TX_CARGAR_COMPENSACIONES`, diligencia
+  el archivo fuente/destino y `FORMATO_TRANSFERENCIA`, marca sobreescritura,
+  guarda y valida autorización/errores de la barra de estado.
+- **`EjecutarCompensaciones`** — inicia `TX_EJECUTAR_COMPNESACIONES`, ejecuta el
+  archivo en `PREFIJO_FICHERO`, espera `XFINISHED` hasta
+  `CANTIDAD_INTENTOS_COMPENSACIONES` con `DELAY_ALTO`, descarga el CSV de
+  resultados a `RUTA_TEMPORALES` y retorna `{errores, registros, archivo}`.
+- **`ValoresCero`** (`funciones/obtener_valores_cero.py`) — agrupa por
+  `Doc.compr.` los registros cuyo `Importe en ML` suma 0, construye lotes con
+  `NUMERO DE LOTE` (libro mayor + documento o CeBe si supera 999 posiciones),
+  aplica la plantilla de compensación con `ID_PROCESO`, `NUMERO_CUENTA`,
+  `MONEDA_PLANTILLA` y fechas `dd.MM.yyyy` solo si `es_ultimo_dia_mes`.
+
+### Servicio de fechas y utilidades
+
+- `fechas_reporte.py`: `mes_actual`, `mes_anterior`, `ultimo_dia_mes_anterior`,
+  `es_cierre`, `en_ventana_extemporaneo`, `planificar_dia` y
+  `es_ultimo_dia_mes` (usada por las compensaciones para asignar fechas).
+- `utils.py`: `normalizacion`/`normalizar_archivo_csv`/`detectar_encoding`,
+  `leer_archivo_excel`, `agregar_hojas` (escritura con `xlsxwriter`, omite
+  hojas vacías), `dinamica` (pivot_table), `es_dia_habil`,
+  `obtener_nombre_dia/mes`, `obtener_proceso` y `terminar_proceso`.
 
 ### Decorador @reintentar
 
