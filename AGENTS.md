@@ -421,6 +421,34 @@ Nota: `CalendarioIncompletoError` hereda de `Exception`, no de `ErrorRpa`.
 - `ruff>=0.15.20` — linter + formatter
 - `typing-extensions` — `override`
 
+## Paso a producción (Git Flow)
+
+El procedimiento completo está documentado en el `README.md`
+(sección **🚢 Paso a producción (Git Flow)**). Resumen de pasos y checks:
+
+1. En `develop` limpio: `git flow release start X.Y.Z`.
+2. Actualizar versión (`pyproject.toml`, `uv.lock`), badge/README, `CHANGELOG`
+   y `AGENTS.md` si aplica.
+3. Validar con `uv run pytest` y `ruff check .`.
+4. Cerrar con `git flow release finish X.Y.Z` (fusiona a `main`/`develop` y
+   crea el tag) y publicar con `git push origin main`, `git push origin develop`
+   y `git push origin --tags`.
+5. En la máquina de producción: `git checkout main`, `git pull origin main`,
+   verificar el tag (`git describe --tags --exact-match`) y `uv sync`.
+6. Revisar diferencias de BD entre producción y desarrollo contra
+   `.database/ddl-structure-migracion-cuentas-transitorias-tor.sql`:
+   incorporar al DDL lo que exista en producción y falte en el repositorio
+   (ej. columnas `tipo_reporte`); aplicar en producción solo los cambios
+   pendientes de la release, sin ejecutar el DDL completo.
+7. Verificar parámetros nuevos en `parametros` y actualizar insumo Excel y
+   `.env` de producción.
+8. Checks obligatorios:
+   - `Select-String -Path pyproject.toml -Pattern '^version'` → coincide con el tag.
+   - `uv run python -c "from app.aplicacion.arranque import ArranqueBot; ArranqueBot.arranque(); print('ARRANQUE OK')"`
+     → debe imprimir `ARRANQUE OK`.
+9. Ejecutar (`execute.bat`/tarea programada) y verificar logs, notificaciones,
+   `ticket_insumo` y `control_hu`.
+
 ## Set de pruebas
 
 La suite se encuentra en reconstrucción: actualmente no hay tests activos
