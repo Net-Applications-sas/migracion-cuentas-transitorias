@@ -59,7 +59,7 @@ class EjecutarCompensaciones:
         return resultado
 
     def _iniciar_transaccion_cargue_fichero(self) -> None:
-        self._sap.iniciar_transaccion(codigo=self._config.TX_EJECUTAR_COMPNESACIONES)
+        self._sap.iniciar_transaccion(codigo=self._config.TX_EJECUTAR_COMPENSACIONES)
 
         # Validar si el usuario tiene acceso a la transacción
         if MesajesErrorSap.FALTA_AUTORIZACION in self._sap.obtener_texto_barra_estado().lower():
